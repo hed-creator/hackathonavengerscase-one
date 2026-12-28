@@ -21,7 +21,7 @@ export async function GET(request:NextRequest) {
 async function sendWhatsAppText(to:string,message:string):Promise<void> {
   const token=process.env.WHATSAPP_ACCESS_TOKEN,phoneNumberId=process.env.WHATSAPP_PHONE_NUMBER_ID;
   if(!token||!phoneNumberId)throw new Error("WhatsApp Cloud API credentials are not configured");
-  const version=process.env.WHATSAPP_GRAPH_VERSION||"v22.0";
+  const version=process.env.WHATSAPP_GRAPH_VERSION||"v27.0";
   const response=await fetch("https://graph.facebook.com/"+version+"/"+phoneNumberId+"/messages",{
     method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
     body:JSON.stringify({messaging_product:"whatsapp",recipient_type:"individual",to,type:"text",text:{preview_url:false,body:message.slice(0,4000)}})
