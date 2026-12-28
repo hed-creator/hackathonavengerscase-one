@@ -6,8 +6,8 @@ const emptyIntent=():ExtractedIntent=>({language:"ru",cuisine:null,restaurant:nu
 function detectLanguage(text:string):Language {
   const raw=text.toLowerCase(), normalized=normalizeText(text);
   const kk=/[әіңғүұқөһ]/i.test(raw)||/\b(salem|salam|maghan|magan|adamga|adam|eki|ush|tort|bes|alty|jeti|segiz|togyz|qansha|emes|kerek|bolady)\b/.test(normalized);
-  const ru=/[а-яё]/i.test(raw)&&!/[әіңғүұқөһ]/i.test(raw);
-  if(kk&&(ru||/\b(хочу|нас|до|бюджет|человек)\b/i.test(raw)))return "mixed";
+  const ru=/\b(хочу|хотим|нас|до|бюджет|человек|подбери|мне|что|есть|без|острое|неострое|закажи|доставка|пожалуйста)\b/i.test(raw);
+  if(kk&&ru)return "mixed";
   return kk?"kk":"ru";
 }
 function detectPeopleCount(text:string):number|null {
