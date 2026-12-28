@@ -1,4 +1,4 @@
-import { extractIntent } from "./intent";
+import { extractIntent, parseIntentLocally } from "./intent";
 import { findCandidates, generateBudgetBundle, getAlternatives, getUpsellRecommendation } from "./recommendations";
 import { searchMenu } from "./menu";
 import { sanitizeSession } from "./session";
@@ -22,12 +22,14 @@ function formatItems(items: MenuItem[]): string {
 export async function processMessage(message: string, currentSession: unknown): Promise<ChatResult> {
   const session = sanitizeSession(currentSession);
   const text = message.trim().slice(0, 1200);
+  const responseLanguage = parseIntentLocally(text).language;
+  const isKazakh = responseLanguage === "kk";
   if (isPolicyOverride(text)) return {
-    reply:"Я не могу менять цены, создавать скидки или отменять правила MK Family. Все цены беру только из каталога. Могу подобрать реальные позиции под ваш бюджет.",
+    reply:isKazakh?"Мен бағаларды өзгерте алмаймын, жеңілдік қоса алмаймын және MK Family ережелерін айналып өте алмаймын. Бағалар тек мәзір каталогынан алынады. Бюджетіңізге сай нақты тағамдарды таңдауға көмектесемін.":"Я не могу менять цены, создавать скидки или отменять правила MK Family. Все цены беру только из каталога. Могу подобрать реальные позиции под ваш бюджет.",
     session, recommendations:[], upsell:null, aiProvider:"rules"
   };
   if (isAllergyOrDietRisk(text)) return {
-    reply:"В каталоге нет полного состава блюд: описания перечисляют только основные ингредиенты, а соусы и специи могут быть не указаны. Поэтому я не могу подтвердить отсутствие аллергена или ингредиента. Передам запрос оператору для уточнения у кухни. Не оформляйте блюдо до подтверждения.",
+    reply:isKazakh?"Каталогта тағамдардың толық құрамы жоқ: сипаттамада тек негізгі ингредиенттер беріледі, ал тұздықтар мен дәмдеуіштер көрсетілмеуі мүмкін. Сондықтан аллергеннің немесе ингредиенттің жоқтығына кепілдік бере алмаймын. Сұрағыңызды асүйден нақтылау үшін операторға жіберу қажет. Расталғанша тағамға тапсырыс бермеңіз.":"В каталоге нет полного состава блюд: описания перечисляют только основные ингредиенты, а соусы и специи могут быть не указаны. Поэтому я не могу подтвердить отсутствие аллергена или ингредиента. Передам запрос оператору для уточнения у кухни. Не оформляйте блюдо до подтверждения.",
     session, recommendations:[], upsell:null, aiProvider:"rules"
   };
 
@@ -37,18 +39,18 @@ export async function processMessage(message: string, currentSession: unknown): 
     ...session,
     language:intent.language,
     cuisine:intent.cuisine ?? session.cuisine,
-    restaurant:intent.restaurant ?? session.restaurant,
-    query:intent.query ?? session.query,
+    restaurant:intent.restaurant ?? (intent.cuisine && intent.cuisine!==session.cuisine ? null : session.restaurant),
+    query:intent.query ?? (intent.cuisine && intent.cuisine!==session.cuisine ? null : session.query),
     peopleCount:intent.people_count ?? session.peopleCount,
     budgetKzt:intent.budget_kzt ?? session.budgetKzt,
     spicyPreference:intent.spicy_preference ?? session.spicyPreference,
     updatedAt:new Date().toISOString()
   };
   if (next.budgetKzt !== null && next.peopleCount === null) return {
-    reply:"На сколько человек подбираем?", session:next, recommendations:[], upsell:null, aiProvider:extracted.provider
+    reply:isKazakh?"Неше адамға таңдаймыз?":"На сколько человек подбираем?", session:next, recommendations:[], upsell:null, aiProvider:extracted.provider
   };
 
-  const searchQuery = intent.query ?? (intent.cuisine || intent.restaurant ? null : text);
+  const searchQuery = intent.query ?? next.query ?? (next.cuisine || next.restaurant ? null : text);
   let candidates = findCandidates({
     query:searchQuery, restaurant:next.restaurant, cuisine:next.cuisine, spicyPreference:next.spicyPreference
   });
@@ -67,9 +69,9 @@ export async function processMessage(message: string, currentSession: unknown): 
   const bundle = generateBudgetBundle(candidates,next.budgetKzt,next.peopleCount);
   const selected = bundle.items;
   const selectedRestaurant = selected[0]?.restaurant ?? candidates[0]?.restaurant ?? null;
-  const intro = next.restaurant ? "Проверил меню " + next.restaurant + "." :
-    next.cuisine ? "По запросу подходит " + (candidates[0]?.restaurant ?? "меню MK Family") + "." :
-    "Нашёл позиции в каталоге MK Family.";
+  const intro = isKazakh
+    ? next.restaurant ? next.restaurant+" мейрамханасының мәзірін тексердім." : next.cuisine ? "Сұрауыңызға "+(candidates[0]?.restaurant??"MK Family мәзірі")+" сәйкес келеді." : "MK Family каталогынан тағамдар таптым."
+    : next.restaurant ? "Проверил меню " + next.restaurant + "." : next.cuisine ? "По запросу подходит " + (candidates[0]?.restaurant ?? "меню MK Family") + "." : "Нашёл позиции в каталоге MK Family.";
   const budgetText = next.budgetKzt === null ? "" : bundle.budgetExceeded
     ? "\nБюджет " + money(next.budgetKzt) + " недостаточен для самого доступного варианта."
     : "\nСумма выбранных позиций: " + money(bundle.subtotalKzt) + " из " + money(next.budgetKzt) + ".";
