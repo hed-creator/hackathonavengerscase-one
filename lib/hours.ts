@@ -23,7 +23,8 @@ export function isRestaurantOpen(
   restaurant: Restaurant, branch: Branch | undefined, date: Date = new Date(),
   fulfillment: Fulfillment = "pickup"
 ): boolean {
-  if (!branch || !isOpenByHours(branch.opens, branch.closes, date)) return false;
+  if (!branch || !restaurant.branches.some((candidate) => candidate.address === branch.address)) return false;
+  if (!isOpenByHours(branch.opens, branch.closes, date)) return false;
   if (fulfillment === "delivery") return isOpenByHours(deliveryRules.opens, deliveryRules.closes, date);
   return true;
 }
