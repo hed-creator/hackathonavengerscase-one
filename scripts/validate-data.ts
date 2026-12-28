@@ -32,7 +32,7 @@ function parseCsv(text:string):Row[] {
   let row:string[]=[];
   let field="";
   let quoted=false;
-  const source=text.replace(/^\\uFEFF/,"");
+  const source=text.replace(/^\uFEFF/,"");
   for(let i=0;i<source.length;i++){
     const char=source[i];
     if(quoted){
@@ -41,12 +41,12 @@ function parseCsv(text:string):Row[] {
       else field+=char;
     }else if(char==='"')quoted=true;
     else if(char===","){row.push(field);field="";}
-    else if(char==="\\r"&&source[i+1]==="\\n"){row.push(field);rows.push(row);row=[];field="";i++;}
-    else if(char==="\\n"){row.push(field);rows.push(row);row=[];field="";}
+    else if(char==="\r"&&source[i+1]==="\n"){row.push(field);rows.push(row);row=[];field="";i++;}
+    else if(char==="\n"){row.push(field);rows.push(row);row=[];field="";}
     else field+=char;
   }
-  if(field.length||row.length){row.push(field.replace(/\\r$/,""));rows.push(row);}
-  const headers=(rows.shift()??[]).map((value,index)=>index===0?value.replace(/^\\uFEFF/,""):value);
+  if(field.length||row.length){row.push(field.replace(/\r$/,""));rows.push(row);}
+  const headers=(rows.shift()??[]).map((value,index)=>index===0?value.replace(/^\uFEFF/,""):value);
   return rows.filter(values=>values.some(value=>value!=="")).map(values=>
     Object.fromEntries(headers.map((header,index)=>[header,values[index]??""]))
   );
