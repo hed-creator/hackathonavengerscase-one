@@ -190,6 +190,7 @@ export default function MkFamilyApp(){
 
   const canPaginate=total>24;
   const groupedBranchNames=restaurantTotals.map(([name])=>name);
+  const deliveryEstimateLabel=fulfillment==="pickup"?"Бесплатно":estimatedDelivery===0?"Бесплатно по порогу":"от "+money(estimatedDelivery);
 
   return <main>
     <header className="site-header">
@@ -320,7 +321,7 @@ export default function MkFamilyApp(){
         <div className="panel-header"><div><small>YOUR SELECTION</small><h2>Корзина <em>({cart.length})</em></h2></div><button className="close-button" onClick={()=>setCartOpen(false)}>×</button></div>
         {cart.length===0?<div className="empty-state"><span>＋</span><h3>Пока пусто</h3><p>Добавьте блюда из каталога или попросите AI подобрать набор.</p><button className="button button-primary" onClick={()=>{setCartOpen(false);document.getElementById("menu")?.scrollIntoView({behavior:"smooth"});}}>Перейти к меню</button></div>:
           <><div className="cart-lines">{cart.map((line)=><div className="cart-line" key={line.item.id}><div><small>{line.item.restaurant} · {line.item.id}</small><b>{line.item.name}</b><strong>{money(line.item.price_kzt*line.quantity)}</strong></div><div className="quantity-control"><button onClick={()=>changeQuantity(line.item.id,line.quantity-1)}>−</button><span>{line.quantity}</span><button onClick={()=>changeQuantity(line.item.id,line.quantity+1)}>+</button></div></div>)}</div>
-          <div className="cart-totals"><div><span>Блюда</span><b>{money(subtotal)}</b></div><div><span>Доставка</span><b>{fulfillment==="pickup"?"0 ₸":"от "+money(estimatedDelivery)}</b></div><div className="total-line"><span>Предварительно</span><b>{money(subtotal+estimatedDelivery)}{fulfillment==="delivery"&&estimatedDelivery>0?" +":""}</b></div><small>Точный тариф курьера подтверждает оператор. Для нескольких ресторанов порог бесплатной доставки считается отдельно.</small></div>
+          <div className="cart-totals"><div><span>Блюда</span><b>{money(subtotal)}</b></div><div><span>Доставка</span><b>{deliveryEstimateLabel}</b></div><div className="total-line"><span>Предварительно</span><b>{money(subtotal+estimatedDelivery)}{fulfillment==="delivery"&&estimatedDelivery>0?" +":""}</b></div><small>Точный тариф курьера подтверждает оператор. Для нескольких ресторанов порог бесплатной доставки считается отдельно.</small></div>
           <button className="button button-primary full-button" onClick={()=>{setCartOpen(false);setCheckoutOpen(true);}}>Перейти к оформлению <span>↗</span></button></>}
       </aside>
     </div>}
@@ -339,7 +340,7 @@ export default function MkFamilyApp(){
           })}
           <label>Желаемое время (минимум через 60 минут)<input type="datetime-local" required value={requestedAt} min={localDateTimeValue(new Date(Date.now()+60*60_000))} onChange={(event)=>setRequestedAt(event.target.value)}/></label>
           <label>Способ оплаты (симуляция)<select value={payment} onChange={(event)=>setPayment(event.target.value as "cash"|"card"|"simulated")}><option value="simulated">Только демонстрация</option><option value="cash">Наличными при получении (демо)</option><option value="card">Картой при получении (демо)</option></select></label>
-          <div className="checkout-summary"><div><span>Стоимость блюд</span><b>{money(subtotal)}</b></div>{restaurantTotals.map(([name,amount])=><div key={name}><span>{name}</span><b>{money(amount)}</b></div>)}<div><span>Доставка по каждому ресторану</span><b>{fulfillment==="pickup"?"Бесплатно":"от "+money(estimatedDelivery)}</b></div><div className="total-line"><span>Предварительно</span><b>{money(subtotal+estimatedDelivery)}</b></div></div>
+          <div className="checkout-summary"><div><span>Стоимость блюд</span><b>{money(subtotal)}</b></div>{restaurantTotals.map(([name,amount])=><div key={name}><span>{name}</span><b>{money(amount)}</b></div>)}<div><span>Доставка по каждому ресторану</span><b>{deliveryEstimateLabel}</b></div><div className="total-line"><span>Предварительно</span><b>{money(subtotal+estimatedDelivery)}</b></div></div>
           <button className="button button-primary full-button" type="submit" disabled={orderBusy||!cart.length}>{orderBusy?"Формируем заявку…":"Сформировать демо-заявку →"}</button>
         </form>
       </section>
