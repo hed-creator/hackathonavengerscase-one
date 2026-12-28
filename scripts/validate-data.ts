@@ -75,7 +75,7 @@ const restaurantCounts=json.restaurants.map((restaurant)=>{
   const actual=json.menu.filter((item)=>item.restaurant===name).length;
   return {name,declared:restaurant.positions,actual};
 });
-const spiciness=json.menu.reduce((counts,item)=>{
+const spiciness=json.menu.reduce<Record<string,number>>((counts,item)=>{
   const value=String(item.spiciness||"unknown");
   counts[value]=(counts[value]??0)+1;
   return counts;
