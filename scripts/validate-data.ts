@@ -27,6 +27,30 @@ function compareRows(reference:Row[],candidate:Row[],label:string):string[] {
   for(const id of sourceMap.keys())if(!refMap.has(id))errors.push(label+": unexpected ID "+id);
   return errors;
 }
+function parseCsv(text:string):Row[] {
+  const rows:string[][]=[];
+  let row:string[]=[];
+  let field="";
+  let quoted=false;
+  const source=text.replace(/^\\uFEFF/,"");
+  for(let i=0;i<source.length;i++){
+    const char=source[i];
+    if(quoted){
+      if(char==='"'&&source[i+1]==='"'){field+='"';i++;}
+      else if(char==='"')quoted=false;
+      else field+=char;
+    }else if(char==='"')quoted=true;
+    else if(char===","){row.push(field);field="";}
+    else if(char==="\\r"&&source[i+1]==="\\n"){row.push(field);rows.push(row);row=[];field="";i++;}
+    else if(char==="\\n"){row.push(field);rows.push(row);row=[];field="";}
+    else field+=char;
+  }
+  if(field.length||row.length){row.push(field.replace(/\\r$/,""));rows.push(row);}
+  const headers=(rows.shift()??[]).map((value,index)=>index===0?value.replace(/^\\uFEFF/,""):value);
+  return rows.filter(values=>values.some(value=>value!=="")).map(values=>
+    Object.fromEntries(headers.map((header,index)=>[header,values[index]??""]))
+  );
+}
 function readRows(filePath:string,sheetName?:string):Row[] {
   const workbook=filePath.endsWith(".csv")
     ?XLSX.read(fs.readFileSync(filePath),{type:"buffer"})
@@ -35,7 +59,7 @@ function readRows(filePath:string,sheetName?:string):Row[] {
   if(!sheet)throw new Error("Missing worksheet "+(sheetName??"first sheet")+" in "+filePath);
   return XLSX.utils.sheet_to_json<Row>(sheet,{defval:"",raw:true});
 }
-const csvRows=readRows(path.join(root,"MK_Family_menu_database.csv"));
+const csvRows=parseCsv(fs.readFileSync(path.join(root,"MK_Family_menu_database.csv"),"utf8"));
 const workbook=XLSX.readFile(path.join(root,"MK_Family_menu_database.xlsx"));
 const requiredSheets=["menu","restaurants","delivery","notes"];
 const missingSheets=requiredSheets.filter((name)=>!workbook.Sheets[name]);
@@ -60,7 +84,7 @@ const branchRows=readRows(path.join(root,"MK_Family_menu_database.xlsx"),"restau
 const report={
   updated:json.updated,menuCount:json.menu.length,csvCount:csvRows.length,xlsxMenuCount:excelRows.length,
   restaurantCount:json.restaurants.length,xlsxSheets:workbook.SheetNames,missingSheets,
-  duplicateIds:duplicates,restaurantCounts,branchRows:branchRows.length-1,spiciness,
+  duplicateIds:duplicates,restaurantCounts,branchRows:branchRows.length,spiciness,
   mismatchCount:errors.length,mismatchExamples:errors.slice(0,25),
   result:errors.length===0&&duplicates.length===0&&missingSheets.length===0?"PASS":"FAIL"
 };
