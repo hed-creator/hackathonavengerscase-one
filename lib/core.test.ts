@@ -47,6 +47,20 @@ test("mixed Russian/Kazakh request extracts people, budget and spice preference"
   assert.equal(intent.budget_kzt,7000);
   assert.equal(intent.spicy_preference,"not_spicy");
 });
+test("Asian budget request does not turn context words into a false dish query",()=>{
+  const intent=parseIntentLocally("Сәлем! Хочу что-нибудь азиатское, нас двое, до 7000 тенге");
+  assert.equal(intent.cuisine,"asian");
+  assert.equal(intent.people_count,2);
+  assert.equal(intent.budget_kzt,7000);
+  assert.equal(intent.query,null);
+});
+test("follow-up spice preference keeps the previous cuisine context",async()=>{
+  const first=await processMessage("Сәлем! Хочу что-нибудь азиатское, нас двое, до 7000 тенге",null);
+  assert.ok(first.recommendations.length>0);
+  const second=await processMessage("А без острого?",first.session);
+  assert.ok(second.recommendations.length>0);
+  assert.ok(second.recommendations.every(item=>item.spiciness==="неострое"));
+});
 test("Kazakh transliteration can detect two guests",()=>{
   const intent=parseIntentLocally("magan eki adamga birdeñe");
   assert.equal(intent.people_count,2);
