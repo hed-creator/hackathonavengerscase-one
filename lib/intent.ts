@@ -68,7 +68,7 @@ function detectSpicy(text:string):SpicyPreference|null {
 }
 function extractQuery(text:string,cuisine:string|null,restaurant:string|null):string|null {
   let query=normalizeText(text);
-  const remove=["hochyu","chto nibud","nuzhno","day","pokazhi","salam","salem","na","nas","dlya","chelovek","cheloveka","do","byudzhet","budget","tenge","tenges","tng","ostrogo","bez","ostroe","emes","adamga","adam","eki","dvoe","dvoih","dve","two","people","person","gost","pyatero","troe","chetyre","maghan","magan","birde","birdene","pozhaluista","kerek","kuhnya","kuhnyu","food","cuisine","edu","eda"];
+  const remove=["hochu","hochyu","chto nibud","nuzhno","day","pokazhi","salam","salem","na","nas","dlya","chelovek","cheloveka","do","byudzhet","budget","tenge","tenges","tng","ostrogo","bez","ostroe","emes","adamga","adam","eki","dvoe","dvoih","dve","two","people","person","gost","pyatero","troe","chetyre","maghan","magan","birde","birdene","pozhaluista","kerek","kuhnya","kuhnyu","food","cuisine","edu","eda"];
   for(const word of remove)query=query.replace(new RegExp("\\b"+word+"\\b","g")," ");
   query=query.replace(/\b(aziat\w*|panaziat\w*|asian|kazakh\w*|qazaq\w*|uzbek\w*|turetsk\w*|turkish|halal|bakery|coffee|kofein\w*|family|seme\w*)\b/g," ");
   if(cuisine)for(const word of cuisine.split(" "))query=query.replace(new RegExp("\\b"+word+"\\b","g")," ");
