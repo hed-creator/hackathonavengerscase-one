@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { ChatSession, MenuItem, Restaurant, StoredOrder } from "@/lib/types";
 
 type CartLine={item:MenuItem;quantity:number};
@@ -161,7 +161,7 @@ export default function MkFamilyApp(){
     setChatMessages((current)=>[...current,{role:"assistant",text:"Хорошо, не буду предлагать дополнение к этому заказу."}]);
   }
 
-  async function submitOrder(event:React.FormEvent<HTMLFormElement>){
+  async function submitOrder(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
     if(!cart.length){setNotice("Корзина пуста.");return;}
     setOrderBusy(true);setOrderResult(null);
