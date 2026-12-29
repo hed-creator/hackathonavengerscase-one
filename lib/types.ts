@@ -43,7 +43,7 @@ export interface ChatOrderDraft {
 
 export interface ChatSession {
   id: string; language: Language; cuisine: string | null; restaurant: string | null; query: string | null;
-  peopleCount: number | null; budgetKzt: number | null; spicyPreference: SpicyPreference;
+  peopleCount: number | null; budgetKzt: number | null; budgetPreferenceAsked: boolean; spicyPreference: SpicyPreference;
   cart: CartEntry[]; upsellDeclined: boolean; pendingUpsellId: string | null; orderDraft: ChatOrderDraft | null; lastRecommendationIds: string[]; updatedAt: string;
 }
 export interface RecommendationResult {
