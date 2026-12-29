@@ -57,16 +57,14 @@ export function generateBudgetBundle(candidates:MenuItem[],budgetKzt:number|null
   return {items:selected,subtotalKzt:total,budgetKzt,budgetExceeded:false,
     note:peopleCount?"Подбор укладывается в бюджет. База не подтверждает норму порций или гарантированную достаточность еды для "+peopleCount+" чел.; количество и состав заказа стоит подтвердить у оператора.":null};
 }
-export function getUpsellRecommendation(selected:MenuItem[],budgetKzt:number|null,declined:boolean):MenuItem|null {
+export function getUpsellRecommendation(selected:MenuItem[],_budgetKzt:number|null,declined:boolean):MenuItem|null {
   if(declined||!selected.length)return null;
   const restaurant=selected[0].restaurant;
   if(selected.some((item)=>item.restaurant!==restaurant))return null;
-  const subtotal=selected.reduce((sum,item)=>sum+item.price_kzt,0);
   const candidates=searchMenu({restaurant}).filter((item)=>{
     const category=normalizeText(item.category+" "+item.name);
     return /(napit|chai|tea|desert|slad|drink|sok|kompot|coffee|kofe)/.test(category);
   }).filter((item)=>!selected.some((current)=>current.id===item.id))
-    .filter((item)=>budgetKzt===null||subtotal+item.price_kzt<=budgetKzt)
     .sort((a,b)=>a.price_kzt-b.price_kzt);
   return candidates[0]??null;
 }

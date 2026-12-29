@@ -75,10 +75,12 @@ test("specific dish names search across every restaurant instead of forcing the 
   assert.ok(matches.some((item) => item.restaurant === "Sarqyt"));
 });
 
-test("a missing menu match never leaks recommendations from another restaurant", async () => {
+test("a missing menu match offers only alternatives from the explicitly requested restaurant", async () => {
   const result = await processMessage("Покажи блюдо qwertyxyz в Wok Point", null, { localOnly: true });
-  assert.equal(result.recommendations.length, 0);
-  assert.match(result.reply, /не нашёл|не буду/i);
+  assert.ok(result.recommendations.length > 0);
+  assert.ok(result.recommendations.every((item) => item.restaurant === "Wok Point"));
+  assert.match(result.reply, /не нашёл/i);
+  assert.match(result.reply, /другие позиции из Wok Point/i);
 });
 
 test("all 763 catalog item names are searchable inside their source restaurant", () => {

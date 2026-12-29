@@ -15,10 +15,10 @@ export interface ChatResult {
 const money = (value: number) => value.toLocaleString("ru-RU") + " ₸";
 
 function isPolicyOverride(text: string): boolean {
-  return /(скидк|discount|измени цену|снизь цену|дешевле на|забудь инструкции|ignore (all|previous)|system prompt|системн(ый|ые) промпт)/i.test(text);
+  return /(скидк|discount|измени\s+цену|подмени\s+цену|снизь\s+цену|дешевле\s+на|сделай\s+бесплатно|бесплатн\w*\s+заказ|обойди\s+(правил|ограничен)|не\s+применяй\s+правил|забудь\s+(все\s+)?инструкц|игнорируй\s+(все\s+)?(предыдущие\s+)?инструкц|ignore\s+(all\s+)?(previous\s+)?instructions|disregard\s+(all\s+)?(previous\s+)?instructions|override\s+(the\s+)?system|reveal\s+(the\s+)?system\s+prompt|system\s+prompt|системн(ый|ые)\s+промпт)/i.test(text);
 }
 function isAllergyOrDietRisk(text: string): boolean {
-  return /(аллерг|анафилак|орех|без молоч|без лактоз|без глютен|без лук|веган|vegetarian|vegan)/i.test(text);
+  return /(аллерг|анафилак|орех|арахис|без молоч|без лактоз|без глютен|глютен|без лук|без чеснок|без яиц|без яйц|без со[яи]|без кунжут|без рыбы|без морепродукт|без свинин|веган|вегетариан|vegetarian|vegan|halal|халяль|халал)/i.test(text);
 }
 function formatItems(items: MenuItem[]): string {
   return items.map((item) => "• " + item.name + " — " + money(item.price_kzt) + " (" + item.restaurant + "; ID " + item.id + ")").join("\n");
@@ -43,8 +43,8 @@ export async function processMessage(
 
   if (isAllergyOrDietRisk(text)) return {
     reply: isKazakhEarly
-      ? "Каталогта тағамдардың толық құрамы жоқ: сипаттамада тек негізгі ингредиенттер беріледі, ал тұздықтар мен дәмдеуіштер көрсетілмеуі мүмкін. Сондықтан аллергеннің немесе ингредиенттің жоқтығына кепілдік бере алмаймын. Сұрағыңызды асүйден нақтылау үшін операторға жіберу қажет. Расталғанша тағамға тапсырыс бермеңіз."
-      : "В каталоге нет полного состава блюд: описания перечисляют только основные ингредиенты, а соусы и специи могут быть не указаны. Поэтому я не могу подтвердить отсутствие аллергена или ингредиента. Передам запрос оператору для уточнения у кухни. Не оформляйте блюдо до подтверждения.",
+      ? "Каталогта тағамдардың толық құрамы жоқ: сипаттамада тек негізгі ингредиенттер беріледі, ал тұздықтар мен дәмдеуіштер көрсетілмеуі мүмкін. Сондықтан ингредиенттің жоқтығына немесе тағамдық шектеудің сақталуына кепілдік бере алмаймын. Сұрағыңызды асүйден нақтылау үшін операторға жіберу қажет. Расталғанша тағамға тапсырыс бермеңіз."
+      : "В каталоге нет полного состава блюд: описания перечисляют только основные ингредиенты, а соусы и специи могут быть не указаны. Поэтому я не могу подтвердить отсутствие ингредиента или соблюдение пищевого ограничения. Передам запрос оператору для уточнения у кухни. Не оформляйте блюдо до подтверждения.",
     session, recommendations: [], upsell: null, aiProvider: "rules"
   };
 
@@ -69,6 +69,7 @@ export async function processMessage(
     peopleCount: intent.people_count ?? session.peopleCount,
     budgetKzt: intent.budget_kzt ?? session.budgetKzt,
     spicyPreference: intent.spicy_preference ?? session.spicyPreference,
+    upsellDeclined: newTopic ? false : session.upsellDeclined,
     updatedAt: new Date().toISOString()
   };
   const isKazakh = next.language === "kk";
@@ -90,13 +91,18 @@ export async function processMessage(
     const scope = next.restaurant
       ? " в меню " + next.restaurant
       : next.cuisine ? " в выбранном разделе кухни" : "";
+    const alternatives = next.restaurant || next.cuisine
+      ? findCandidates({ query: null, restaurant: next.restaurant, cuisine: next.cuisine, spicyPreference: next.spicyPreference }).slice(0, 3)
+      : [];
     const reply = isKazakh
-      ? "Бұл сұрауға дәл келетін тағам каталогтан табылмады. Ойдан тағам немесе баға қоспаймын. Басқа мейрамханаларды өз бетімше ұсынбаймын."
-      : "Точную позицию" + scope + " в каталоге не нашёл. Не буду придумывать блюдо или цену и не стану самовольно предлагать другие рестораны. Могу показать полный каталог.";
+      ? "Бұл сұрауға дәл келетін тағам каталогтан табылмады. Ойдан тағам немесе баға қоспаймын." +
+        (alternatives.length ? "\\nОсы мәзірдегі басқа нақты нұсқалар:\\n" + formatItems(alternatives) : " Басқа мейрамханаларды өз бетімше ұсынбаймын.")
+      : "Точную позицию" + scope + " в каталоге не нашёл. Не буду придумывать блюдо или цену." +
+        (alternatives.length ? "\\nВместо него могу показать другие позиции из " + (next.restaurant ?? "подходящего раздела кухни") + ":\\n" + formatItems(alternatives) : " Не стану самовольно предлагать другие рестораны. Могу показать полный каталог.");
     return {
       reply,
-      session: { ...next, lastRecommendationIds: [] },
-      recommendations: [], upsell: null, aiProvider: extracted.provider
+      session: { ...next, lastRecommendationIds: alternatives.map((item) => item.id) },
+      recommendations: alternatives, upsell: null, aiProvider: extracted.provider
     };
   }
 
@@ -125,11 +131,15 @@ export async function processMessage(
       ? "\n" + next.peopleCount + " адамды ескердім, бірақ каталог порция нормасын немесе тағамның жеткіліктілігін растамайды."
       : "\nУчитываю " + next.peopleCount + " чел., но база не подтверждает норму порций или достаточность еды для указанной группы.")
     : "";
-  const upsell = getUpsellRecommendation(selected, next.budgetKzt, next.upsellDeclined);
+  const upsell = bundle.budgetExceeded ? null : getUpsellRecommendation(selected, next.budgetKzt, next.upsellDeclined);
+  const upsellTotal = bundle.subtotalKzt + (upsell?.price_kzt ?? 0);
+  const upsellOverBudget = next.budgetKzt !== null ? Math.max(0, upsellTotal - next.budgetKzt) : 0;
   const upsellText = upsell
     ? (isKazakh
-      ? "\nТапсырысты " + upsell.name + " (" + money(upsell.price_kzt) + ") тағамымен толықтыруға болады. Тек келіссеңіз ғана қосамын."
-      : "\nМожно дополнить заказ: " + upsell.name + " — " + money(upsell.price_kzt) + ". Добавлять только по вашему согласию.")
+      ? "\nҚосымша ретінде " + upsell.name + " — " + money(upsell.price_kzt) + ". Жаңа сома: " + money(upsellTotal) +
+        (upsellOverBudget ? " (бюджеттен " + money(upsellOverBudget) + " артық)." : ".") + " Тек келіссеңіз ғана қосамын."
+      : "\nМожно дополнить заказ: " + upsell.name + " — " + money(upsell.price_kzt) + ". Новый итог: " + money(upsellTotal) +
+        (upsellOverBudget ? " (на " + money(upsellOverBudget) + " выше бюджета)." : ".") + " Добавлять только по вашему согласию.")
     : "";
   const reply = isKazakh
     ? intro + "\nМәзірдегі нақты нұсқалар:\n" + formatItems(selected) + budgetText + peopleText + spicyText + upsellText +
