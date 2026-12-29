@@ -107,7 +107,13 @@ export async function processMessage(
   const preferenceFollowUp = isShortPreferenceFollowUp(text);
   const useSessionForExtraction = session.awaitingClarification === true || preferenceFollowUp;
   const extracted = await extractIntent(text, useSessionForExtraction ? session : undefined, { skipModel: options.localOnly });
-  const intent = extracted.intent;
+  const intent = { ...extracted.intent };
+  const bareNumber = session.awaitingClarification === true ? text.trim().match(/^(\d{1,6})$/) : null;
+  if (bareNumber && intent.people_count === null && intent.budget_kzt === null) {
+    const value = Number(bareNumber[1]);
+    if (session.peopleCount === null && value >= 1 && value <= 50) intent.people_count = value;
+    else if (session.budgetKzt === null && value > 0 && value <= 1_000_000) intent.budget_kzt = value;
+  }
   const sessionHasAnchor = Boolean(session.cuisine || session.restaurant || session.query);
   const intentHasAnchor = Boolean(intent.cuisine || intent.restaurant || intent.query);
   const fillingMissingAnchor = session.awaitingClarification === true && !sessionHasAnchor && intentHasAnchor;
