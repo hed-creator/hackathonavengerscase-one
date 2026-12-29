@@ -7,7 +7,12 @@ export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json() as { message?: string; session?: unknown; sessionId?: string };
+    const body = await request.json() as {
+      message?: string;
+      session?: unknown;
+      sessionId?: string;
+      history?: Array<{ role?: string; text?: string }>;
+    };
     if (typeof body.message !== "string" || !body.message.trim()) {
       return NextResponse.json({ error: "Напишите сообщение." }, { status: 400 });
     }
@@ -19,7 +24,14 @@ export async function POST(request: NextRequest) {
       ? await loadSession(body.sessionId).catch(() => null)
       : null;
     const current = prior ?? sanitizeSession(body.session);
-    const result = await processMessage(body.message, current);
+    const history = Array.isArray(body.history)
+      ? body.history.slice(-12).flatMap((entry) =>
+          (entry?.role === "user" || entry?.role === "assistant") && typeof entry.text === "string"
+            ? [{ role: entry.role, text: entry.text.slice(0, 2000) } as { role: "user" | "assistant"; text: string }]
+            : []
+        )
+      : [];
+    const result = await processMessage(body.message, current, history);
     await saveSession(result.session).catch(() => undefined);
     return NextResponse.json(result);
   } catch (error) {
