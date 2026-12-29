@@ -63,7 +63,6 @@ export async function processMessage(message:string,currentSession:unknown):Prom
   let candidates=findCandidates({
     query:searchQuery,restaurant:next.restaurant,cuisine:next.cuisine,spicyPreference:next.spicyPreference
   });
-  if(!candidates.length&&searchQuery)candidates=searchMenu({query:searchQuery,spicy:next.spicyPreference});
   if(!candidates.length){
     const reply=isKazakh
       ?"Бұл тағам немесе асүй бағыты MK Family мәзірінен табылмады. Басқа мекемелерді ұсынбаймын және мәзірде жоқ тағамды ойдан қоспаймын. Қаласаңыз, MK Family құрамындағы басқа мейрамханалардың мәзірін қарай аламын."
@@ -76,7 +75,6 @@ export async function processMessage(message:string,currentSession:unknown):Prom
 
   const bundle=generateBudgetBundle(candidates,next.budgetKzt,next.peopleCount);
   const selected=bundle.items;
-  const selectedRestaurant=selected[0]?.restaurant??candidates[0]?.restaurant??null;
   const intro=isKazakh
     ?next.restaurant?next.restaurant+" мейрамханасының мәзірін тексердім."
       :next.cuisine?"Сұрауыңызға "+(candidates[0]?.restaurant??"MK Family мәзірі")+" сәйкес келеді."
@@ -107,7 +105,7 @@ export async function processMessage(message:string,currentSession:unknown):Prom
       (bundle.note?"\n"+bundle.note:"")+upsellText+
       "\nПеред подтверждением оператор проверит актуальную цену и наличие.";
   return {
-    reply,session:{...next,restaurant:next.restaurant??selectedRestaurant,lastRecommendationIds:selected.map(item=>item.id)},
+    reply,session:{...next,lastRecommendationIds:selected.map(item=>item.id)},
     recommendations:selected,upsell,aiProvider:extracted.provider
   };
 }
