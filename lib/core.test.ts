@@ -203,3 +203,21 @@ test("short follow-ups do not reuse a stale request after 30 minutes",async()=>{
   assert.match(result.reply,/какой бюджет/i);
 });
 
+test("clarification can be answered one field at a time, including bare numeric replies",async()=>{
+  const first=await processMessage("Хочу что-нибудь неострое",null,{localOnly:true});
+  const withPeople=await processMessage("2",first.session,{localOnly:true});
+  assert.equal(withPeople.session.peopleCount,2);
+  assert.equal(withPeople.session.budgetKzt,null);
+  assert.equal(withPeople.session.awaitingClarification,true);
+  assert.match(withPeople.reply,/какую кухню предпочитаете/i);
+  const withCuisine=await processMessage("Азиатскую кухню",withPeople.session,{localOnly:true});
+  assert.equal(withCuisine.session.cuisine,"asian");
+  assert.equal(withCuisine.session.peopleCount,2);
+  assert.equal(withCuisine.session.awaitingClarification,true);
+  assert.match(withCuisine.reply,/какой бюджет/i);
+  const complete=await processMessage("7000",withCuisine.session,{localOnly:true});
+  assert.equal(complete.session.budgetKzt,7000);
+  assert.equal(complete.session.awaitingClarification,false);
+  assert.ok(complete.recommendations.length>0);
+});
+
