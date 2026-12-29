@@ -1,9 +1,26 @@
 import { randomUUID } from "node:crypto";
-import type { ChatSession } from "./types";
+import type { ChatOrderDraft, ChatSession, DeliveryArea, Fulfillment, PaymentMethod } from "./types";
+
 export function createEmptySession(id?:string):ChatSession {
   return {
     id:id??randomUUID(),language:"ru",cuisine:null,restaurant:null,query:null,peopleCount:null,budgetKzt:null,
-    spicyPreference:"any",cart:[],upsellDeclined:false,lastRecommendationIds:[],updatedAt:new Date().toISOString()
+    spicyPreference:"any",cart:[],upsellDeclined:false,pendingUpsellId:null,orderDraft:null,
+    lastRecommendationIds:[],updatedAt:new Date().toISOString()
+  };
+}
+function sanitizeOrderDraft(value:unknown):ChatOrderDraft|null {
+  if(!value||typeof value!=="object")return null;
+  const input=value as Record<string,unknown>;
+  const stages=["select_items","fulfillment","area","address","time","time_confirmation","payment","confirmation"];
+  if(!stages.includes(String(input.stage)))return null;
+  const fulfillment:Fulfillment|null=input.fulfillment==="delivery"||input.fulfillment==="pickup"?input.fulfillment:null;
+  const deliveryArea:DeliveryArea|null=input.deliveryArea==="city"||input.deliveryArea==="suburb"?input.deliveryArea:null;
+  const paymentMethod:PaymentMethod|null=input.paymentMethod==="cash"||input.paymentMethod==="card"||input.paymentMethod==="simulated"?input.paymentMethod:null;
+  const safeDate=(value:unknown)=>typeof value==="string"&&Number.isFinite(new Date(value).getTime())?value:null;
+  return {
+    stage:input.stage as ChatOrderDraft["stage"],fulfillment,deliveryArea,
+    address:typeof input.address==="string"?input.address.slice(0,180):null,
+    requestedAt:safeDate(input.requestedAt),suggestedAt:safeDate(input.suggestedAt),paymentMethod
   };
 }
 export function sanitizeSession(value:unknown):ChatSession {
@@ -21,6 +38,8 @@ export function sanitizeSession(value:unknown):ChatSession {
     spicyPreference:input.spicyPreference==="not_spicy"||input.spicyPreference==="spicy"?input.spicyPreference:"any",
     cart:Array.isArray(input.cart)?input.cart.slice(0,100).filter((entry)=>entry&&typeof entry.id==="string"&&Number.isInteger(entry.quantity)&&entry.quantity>0&&entry.quantity<=99):[],
     upsellDeclined:input.upsellDeclined===true,
+    pendingUpsellId:typeof input.pendingUpsellId==="string"?input.pendingUpsellId.slice(0,32):null,
+    orderDraft:sanitizeOrderDraft(input.orderDraft),
     lastRecommendationIds:Array.isArray(input.lastRecommendationIds)?input.lastRecommendationIds.filter((id):id is string=>typeof id==="string").slice(0,10):[],
     updatedAt:new Date().toISOString()
   };
