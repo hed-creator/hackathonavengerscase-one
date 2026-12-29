@@ -51,10 +51,6 @@ export async function processMessage(message: string, currentSession: unknown): 
     name: item.name,
     price_kzt: item.price_kzt,
     portion: item.portion,
-    weight_g: item.weight_g,
-    volume_ml: item.volume_ml,
-    composition: item.composition,
-    description: item.description,
     spiciness: item.spiciness
   }));
 
