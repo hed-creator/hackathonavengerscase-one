@@ -20,7 +20,10 @@ function sanitizeOrderDraft(value:unknown):ChatOrderDraft|null {
   return {
     stage:input.stage as ChatOrderDraft["stage"],fulfillment,deliveryArea,
     address:typeof input.address==="string"?input.address.slice(0,180):null,
-    requestedAt:safeDate(input.requestedAt),suggestedAt:safeDate(input.suggestedAt),paymentMethod
+    requestedAt:safeDate(input.requestedAt),suggestedAt:safeDate(input.suggestedAt),paymentMethod,
+    branchByRestaurant:input.branchByRestaurant&&typeof input.branchByRestaurant==="object"
+      ?Object.fromEntries(Object.entries(input.branchByRestaurant as Record<string,unknown>).filter(([name,address])=>typeof name==="string"&&typeof address==="string").slice(0,8).map(([name,address])=>[name,address.slice(0,180)]))
+      :{}
   };
 }
 export function sanitizeSession(value:unknown):ChatSession {
