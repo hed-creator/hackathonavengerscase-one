@@ -3,7 +3,7 @@ import type { ChatOrderDraft, ChatSession, DeliveryArea, Fulfillment, PaymentMet
 
 export function createEmptySession(id?:string):ChatSession {
   return {
-    id:id??randomUUID(),language:"ru",cuisine:null,restaurant:null,query:null,peopleCount:null,budgetKzt:null,
+    id:id??randomUUID(),language:"ru",cuisine:null,restaurant:null,query:null,peopleCount:null,budgetKzt:null,budgetPreferenceAsked:false,
     spicyPreference:"any",cart:[],upsellDeclined:false,pendingUpsellId:null,orderDraft:null,
     lastRecommendationIds:[],updatedAt:new Date().toISOString()
   };
@@ -38,6 +38,7 @@ export function sanitizeSession(value:unknown):ChatSession {
     query:typeof input.query==="string"?input.query.slice(0,120):null,
     peopleCount:Number.isInteger(input.peopleCount)&&Number(input.peopleCount)>=1&&Number(input.peopleCount)<=50?Number(input.peopleCount):null,
     budgetKzt:Number.isInteger(input.budgetKzt)&&Number(input.budgetKzt)>0&&Number(input.budgetKzt)<=1_000_000?Number(input.budgetKzt):null,
+    budgetPreferenceAsked:input.budgetPreferenceAsked===true,
     spicyPreference:input.spicyPreference==="not_spicy"||input.spicyPreference==="spicy"?input.spicyPreference:"any",
     cart:Array.isArray(input.cart)?input.cart.slice(0,100).filter((entry)=>entry&&typeof entry.id==="string"&&Number.isInteger(entry.quantity)&&entry.quantity>0&&entry.quantity<=99):[],
     upsellDeclined:input.upsellDeclined===true,
