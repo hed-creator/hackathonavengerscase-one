@@ -29,10 +29,21 @@ export interface ExtractedIntent {
   order_intent: "recommendation" | "order" | "unknown";
 }
 export interface CartEntry { id: string; quantity: number; }
+export type ChatOrderStage = "select_items" | "fulfillment" | "area" | "address" | "time" | "time_confirmation" | "payment" | "confirmation";
+export interface ChatOrderDraft {
+  stage: ChatOrderStage;
+  fulfillment: Fulfillment | null;
+  deliveryArea: DeliveryArea | null;
+  address: string | null;
+  requestedAt: string | null;
+  suggestedAt: string | null;
+  paymentMethod: PaymentMethod | null;
+}
+
 export interface ChatSession {
   id: string; language: Language; cuisine: string | null; restaurant: string | null; query: string | null;
   peopleCount: number | null; budgetKzt: number | null; spicyPreference: SpicyPreference;
-  cart: CartEntry[]; upsellDeclined: boolean; lastRecommendationIds: string[]; updatedAt: string;
+  cart: CartEntry[]; upsellDeclined: boolean; pendingUpsellId: string | null; orderDraft: ChatOrderDraft | null; lastRecommendationIds: string[]; updatedAt: string;
 }
 export interface RecommendationResult {
   items: MenuItem[]; subtotalKzt: number; budgetKzt: number | null; budgetExceeded: boolean; note: string | null;
