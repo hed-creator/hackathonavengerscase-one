@@ -230,7 +230,7 @@ export default function MkFamilyApp(){
     <section className="trust-strip">
       <div><span className="trust-number">08</span><span><b>Ресторанов</b><small>одна точка входа</small></span></div>
       <div><span className="trust-number">763</span><span><b>Позиций меню</b><small>из исходной базы</small></span></div>
-      <div><span className="trust-number">24/7</span><span><b>AI-помощник</b><small>демо-режим сервиса</small></span></div>
+      <div><span className="trust-number">60′</span><span><b>Минимальный срок</b><small>ориентир по правилам доставки</small></span></div>
       <div><span className="trust-number">RU/KZ</span><span><b>Два языка</b><small>понимает смешанные запросы</small></span></div>
     </section>
 
@@ -263,6 +263,10 @@ export default function MkFamilyApp(){
         <select value={categoryFilter} onChange={(event)=>setFilter(setCategoryFilter,event.target.value)}><option value="">Все категории</option>{categories.map((c)=><option key={c} value={c}>{c}</option>)}</select>
         <select value={spicyFilter} onChange={(event)=>setFilter(setSpicyFilter,event.target.value)}><option value="any">Любая острота</option><option value="not_spicy">Неострое по каталогу</option><option value="spicy">Острое по каталогу</option></select>
         <select value={sort} onChange={(event)=>setFilter(setSort,event.target.value)}><option value="relevance">По релевантности</option><option value="price_asc">Сначала дешевле</option><option value="price_desc">Сначала дороже</option><option value="name">По названию</option></select>
+      </div>
+      <div className="quick-categories" aria-label="Популярные категории">
+        <button type="button" className={categoryFilter===""?"active":""} onClick={()=>setFilter(setCategoryFilter,"")}>Все категории</button>
+        {categories.slice(0,6).map((category)=><button type="button" key={category} className={categoryFilter===category?"active":""} onClick={()=>setFilter(setCategoryFilter,category)}>{category}</button>)}
       </div>
       <div className="price-tools">
         <span>Цена, ₸</span><input type="number" min="0" placeholder="От" value={minPrice} onChange={(event)=>setFilter(setMinPrice,event.target.value)}/><span>—</span><input type="number" min="0" placeholder="До" value={maxPrice} onChange={(event)=>setFilter(setMaxPrice,event.target.value)}/>
@@ -315,7 +319,7 @@ export default function MkFamilyApp(){
           {chatRecommendations.length>0&&<div className="chat-recommendations">{chatRecommendations.map((item)=><div key={item.id}><span>{item.restaurant} · {item.id}</span><b>{item.name}</b><strong>{money(item.price_kzt)}</strong><button onClick={()=>addToCart(item)}>Добавить в корзину +</button></div>)}</div>}
           {upsell&&<div className="upsell-card"><div><small>ИДЕЯ К ЗАКАЗУ</small><b>{upsell.name}</b><strong>{money(upsell.price_kzt)}</strong></div><button onClick={()=>{addToCart(upsell);setUpsell(null);}}>Добавить</button><button className="text-button" onClick={declineUpsell}>Не нужно</button></div>}
         </div>
-        <div className="chat-shortcuts"><button onClick={()=>setChatInput("Хочу что-нибудь азиатское, нас двое, до 7000 ₸")}>Азиатское до 7 000 ₸</button><button onClick={()=>setChatInput("Подбери что-нибудь неострое")}>Неострое</button></div>
+        <div className="chat-shortcuts"><button onClick={()=>setChatInput("Хочу что-нибудь азиатское, нас двое, до 7000 ₸")}>Азиатское до 7 000 ₸</button><button onClick={()=>setChatInput("Подбери что-нибудь неострое")}>Неострое</button><button onClick={()=>setChatInput("Сәлем! Екі адамға 7000 ₸ дейін бірдеңе ұсыныңыз")}>Қазақша · 2 адам</button></div>
         <form className="chat-compose" onSubmit={(event)=>{event.preventDefault();void sendChat();}}>
           <input value={chatInput} onChange={(event)=>setChatInput(event.target.value)} placeholder="Что хочется сегодня?"/>
           <button type="submit" disabled={!chatInput.trim()||chatBusy}>↑</button>
