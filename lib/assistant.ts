@@ -1,5 +1,5 @@
 import { extractIntent, parseIntentLocally } from "./intent";
-import { findCandidates, generateBudgetBundle, getAlternatives, getUpsellRecommendation } from "./recommendations";
+import { findCandidates, generateBudgetBundle, getUpsellRecommendation } from "./recommendations";
 import { searchMenu } from "./menu";
 import { sanitizeSession } from "./session";
 import type { ChatSession, MenuItem } from "./types";
@@ -65,15 +65,12 @@ export async function processMessage(message:string,currentSession:unknown):Prom
   });
   if(!candidates.length&&searchQuery)candidates=searchMenu({query:searchQuery,spicy:next.spicyPreference});
   if(!candidates.length){
-    const alternatives=getAlternatives(searchQuery??text,next.restaurant);
     const reply=isKazakh
-      ?"Бұл сұрауға дәл келетін тағам мәзірден табылмады. Тағамды немесе бағаны ойдан қоспаймын."+
-        (alternatives.length?"\nБасқа мейрамханалардағы нақты нұсқалар:\n"+formatItems(alternatives):"\nСегіз мейрамхананың толық мәзірін көрсете аламын.")
-      :"Точную позицию по этому запросу в меню не нашёл. Не буду придумывать блюдо или цену."+
-        (alternatives.length?"\nРеальные варианты из других ресторанов:\n"+formatItems(alternatives):"\nМогу показать полный каталог восьми ресторанов.");
+      ?"Бұл тағам немесе асүй бағыты MK Family мәзірінен табылмады. Басқа мекемелерді ұсынбаймын және мәзірде жоқ тағамды ойдан қоспаймын. Қаласаңыз, MK Family құрамындағы басқа мейрамханалардың мәзірін қарай аламын."
+      :"Не нашёл подходящих позиций в каталоге MK Family. Не буду придумывать блюда или автоматически предлагать сторонние заведения. Могу подобрать другие варианты только из ресторанов MK Family.";
     return {
-      reply,session:{...next,lastRecommendationIds:alternatives.map(item=>item.id)},
-      recommendations:alternatives,upsell:null,aiProvider:extracted.provider
+      reply,session:{...next,lastRecommendationIds:[]},
+      recommendations:[],upsell:null,aiProvider:extracted.provider
     };
   }
 
