@@ -141,7 +141,7 @@ export async function processMessage(
   if (!next.cuisine && !next.restaurant && !next.query) missing.push("anchor");
   if (next.peopleCount === null) missing.push("people");
   if (next.budgetKzt === null) missing.push("budget");
-  if (recommendationSignal && !isMenuBrowsingRequest(text) && missing.length > 0) {
+  if (recommendationSignal && !isMenuBrowsingRequest(text) && !next.query && missing.length > 0) {
     return {
       reply: clarificationMessage(isKazakh ? "kk" : "ru", missing),
       session: { ...next, awaitingClarification: true, lastRecommendationIds: [] },
