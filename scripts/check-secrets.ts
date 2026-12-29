@@ -8,7 +8,7 @@ const patterns:Array<{name:string;pattern:RegExp}>= [
   {name:"Google API key",pattern:/\bAIza[0-9A-Za-z_-]{30,}\b/g},
   {name:"provider secret key",pattern:/\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}\b/g},
   {name:"Bearer token literal",pattern:/\bBearer\s+[A-Za-z0-9._~+/=-]{24,}/gi},
-  {name:"server secret assigned in source",pattern:/\b(?:GEMINI_API_KEY|GOOGLE_API_KEY|OPENAI_API_KEY|WHATSAPP_ACCESS_TOKEN|WHATSAPP_APP_SECRET|SUPABASE_SERVICE_ROLE_KEY|OPERATOR_PASSWORD)\s*[:=]\s*["']?([A-Za-z0-9._~+/=-]{20,})/gi}
+  {name:"server secret assigned in source",pattern:/\b(?:GEMINI_API_KEY|GOOGLE_API_KEY|OPENAI_API_KEY|WHATSAPP_ACCESS_TOKEN|WHATSAPP_APP_SECRET|SUPABASE_SERVICE_ROLE_KEY|OPERATOR_PASSWORD)[ \t]*[:=][ \t]*["']?([A-Za-z0-9._~+/=-]{20,})/gim}
 ];
 
 function listFiles(directory:string):string[] {
