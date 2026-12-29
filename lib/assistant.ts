@@ -48,20 +48,20 @@ function formatItems(items: MenuItem[]): string {
   return items.map((item) => "• " + item.name + " — " + money(item.price_kzt) + " (" + item.restaurant + "; ID " + item.id + ")").join("\n");
 }
 function isAffirmative(text:string):boolean {
-  return /^(da|ага|да|yes|y|ok|okay|подтверждаю|подтвердить|оформляем|заказываем|верно|иә|ия|жарайды|келісемін|kelisemin|bolady)(\b|$)/i.test(normalizeText(text)) ||
+  return /^(da|ага|да|yes|y|ok|okay|подтверждаю|подтвердить|оформляем|заказываем|верно|иә|ия|ia|жарайды|келісемін|kelisemin|bolady|zharaidy)(\b|$)/i.test(normalizeText(text)) ||
     /^(да|иә|ия|жарайды|подтверждаю)/i.test(text.trim());
 }
 function isNegative(text:string):boolean {
-  return /^(net|no|нет|не нужно|не надо|отмена|отменить|жоқ|жок|керек емес)(\b|$)/i.test(normalizeText(text)) ||
+  return /^(net|no|нет|не нужно|не надо|отмена|отменить|жоқ|жок|zhok|zhoq|keregi zhok|керек емес)(\b|$)/i.test(normalizeText(text)) ||
     /^(нет|не нужно|не надо|жоқ|жок)/i.test(text.trim());
 }
 function isCancel(text:string):boolean {
-  return /(отмен(и|а|ить) заказ|отмена заказа|cancel order|bolдырма|тапсырысты тоқтат|тоқтат)/i.test(text);
+  return /(отмен(и|а|ить) заказ|отмена заказа|cancel order|bolдырма|tapsyrysty toktat|toqtat|тапсырысты тоқтат|тоқтат)/i.test(text);
 }
 function isStartOrderRequest(text:string):boolean {
   const normalized=normalizeText(text);
-  return /(oformit zakaz|oformlyaem zakaz|zakazat|zakazhem|zakaz|checkout|place order|buy now)/.test(normalized) ||
-    /(оформить заказ|оформляем заказ|давай заказ|давайте заказ|хочу заказать|закажи|заказать|перейти к оформлению)/i.test(text);
+  return /(oformit zakaz|oformlyaem zakaz|zakazat|zakazhem|zakaz|checkout|place order|buy now|tapsyrys rasimdeu|tapsyrys beru|tapsyrys zhasau)/.test(normalized) ||
+    /(оформить заказ|оформляем заказ|давай заказ|давайте заказ|хочу заказать|закажи|заказать|перейти к оформлению|тапсырыс рәсімдеу|тапсырыс беру|тапсырыс жасау)/i.test(text);
 }
 function startDraft(stage:ChatOrderDraft["stage"]):ChatOrderDraft {
   return {
