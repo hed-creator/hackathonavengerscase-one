@@ -131,11 +131,15 @@ export async function processMessage(
       ? "\n" + next.peopleCount + " адамды ескердім, бірақ каталог порция нормасын немесе тағамның жеткіліктілігін растамайды."
       : "\nУчитываю " + next.peopleCount + " чел., но база не подтверждает норму порций или достаточность еды для указанной группы.")
     : "";
-  const upsell = getUpsellRecommendation(selected, next.budgetKzt, next.upsellDeclined);
+  const upsell = bundle.budgetExceeded ? null : getUpsellRecommendation(selected, next.budgetKzt, next.upsellDeclined);
+  const upsellTotal = bundle.subtotalKzt + (upsell?.price_kzt ?? 0);
+  const upsellOverBudget = next.budgetKzt !== null ? Math.max(0, upsellTotal - next.budgetKzt) : 0;
   const upsellText = upsell
     ? (isKazakh
-      ? "\nТапсырысты " + upsell.name + " (" + money(upsell.price_kzt) + ") тағамымен толықтыруға болады. Тек келіссеңіз ғана қосамын."
-      : "\nМожно дополнить заказ: " + upsell.name + " — " + money(upsell.price_kzt) + ". Добавлять только по вашему согласию.")
+      ? "\nҚосымша ретінде " + upsell.name + " — " + money(upsell.price_kzt) + ". Жаңа сома: " + money(upsellTotal) +
+        (upsellOverBudget ? " (бюджеттен " + money(upsellOverBudget) + " артық)." : ".") + " Тек келіссеңіз ғана қосамын."
+      : "\nМожно дополнить заказ: " + upsell.name + " — " + money(upsell.price_kzt) + ". Новый итог: " + money(upsellTotal) +
+        (upsellOverBudget ? " (на " + money(upsellOverBudget) + " выше бюджета)." : ".") + " Добавлять только по вашему согласию.")
     : "";
   const reply = isKazakh
     ? intro + "\nМәзірдегі нақты нұсқалар:\n" + formatItems(selected) + budgetText + peopleText + spicyText + upsellText +
