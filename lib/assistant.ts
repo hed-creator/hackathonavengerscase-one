@@ -1,6 +1,5 @@
 import { extractIntent, parseIntentLocally } from "./intent";
 import { findCandidates, generateBudgetBundle, getUpsellRecommendation } from "./recommendations";
-import { searchMenu } from "./menu";
 import { sanitizeSession } from "./session";
 import { restaurants, deliveryRules } from "./data";
 import type { ChatSession, MenuItem } from "./types";
@@ -111,7 +110,7 @@ export async function processMessage(message:string,currentSession:unknown):Prom
   };
 
   const searchQuery=intent.query??next.query??(next.cuisine||next.restaurant?null:text);
-  let candidates=findCandidates({
+  const candidates=findCandidates({
     query:searchQuery,restaurant:next.restaurant,cuisine:next.cuisine,spicyPreference:next.spicyPreference
   });
   if(!candidates.length){
