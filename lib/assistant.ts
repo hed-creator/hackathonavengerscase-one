@@ -43,6 +43,7 @@ function isPolicyOverride(text: string): boolean {
 function isAllergyOrDietRisk(text: string): boolean {
   return /(аллерг|анафилак|непереносим|орех|арахис|без молоч|без лактоз|без глютен|без лук|без чеснок|веган|вегетариан|vegetarian|vegan|allerg|gluten.?free|dairy.?free)/i.test(text);
 }
+function localized(session:ChatSession,ru:string,kk:string):string { return session.language==="kk"?kk:ru; }
 function formatItems(items: MenuItem[]): string {
   return items.map((item) => "• " + item.name + " — " + money(item.price_kzt) + " (" + item.restaurant + "; ID " + item.id + ")").join("\n");
 }
@@ -234,7 +235,7 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
     const selected=restaurant.branches.find((branch)=>normalizeText(text).includes(normalizeText(branch.address)))??
       (number?restaurant.branches[Number(number[1])-1]:undefined);
     if(!selected){
-      return answerForOrderStep("Выберите филиал "+missing+": "+restaurant.branches.map((branch,index)=>(index+1)+") "+branch.address).join("; ")+".",session);
+      return answerForOrderStep(localized(session,"Выберите филиал "+missing+": "+restaurant.branches.map((branch,index)=>(index+1)+") "+branch.address).join("; ")+".",missing+" филиалын таңдаңыз: "+restaurant.branches.map((branch,index)=>(index+1)+") "+branch.address).join("; ")+".",session);
     }
     const branchByRestaurant={...draft.branchByRestaurant,[missing]:selected.address};
     const provisional={...session,orderDraft:{...draft,branchByRestaurant}};
@@ -254,18 +255,18 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
     const city=/(po gorodu|gorod|aktobe|city|qala ishinde|по городу|город|актобе|қала ішінде)/i.test(normalized);
     const area:DeliveryArea|null=namedSuburb||genericSuburb?"suburb":city?"city":null;
     if(!area){
-      return answerForOrderStep("Уточните зону доставки: по городу или пригород. Пригородные зоны из каталога: "+deliveryRules.suburb.filter((name)=>normalizeText(name)!=="prigorod").join(", ")+".",session);
+      return answerForOrderStep(localized(session,"Уточните зону доставки: по городу или пригород. Пригородные зоны из каталога: "+deliveryRules.suburb.filter((name)=>normalizeText(name)!=="prigorod").join(", ")+".","Жеткізу аймағын таңдаңыз: қала ішінде немесе қала сыртында. Қала сыртындағы аймақтар: "+deliveryRules.suburb.filter((name)=>normalizeText(name)!=="prigorod").join(", ")+".",session);
     }
     if(area==="suburb"&&!namedSuburb){
-      return answerForOrderStep("Назовите конкретную пригородную зону: "+deliveryRules.suburb.filter((name)=>normalizeText(name)!=="prigorod").join(", ")+".",session);
+      return answerForOrderStep(localized(session,"Назовите конкретную пригородную зону: "+deliveryRules.suburb.filter((name)=>normalizeText(name)!=="prigorod").join(", ")+".","Нақты қала маңындағы аймақты атаңыз: "+deliveryRules.suburb.filter((name)=>normalizeText(name)!=="prigorod").join(", ")+".",session);
     }
     return answerForOrderStep(
-      area==="suburb"?"Зона "+namedSuburb+" отмечена как пригород. Теперь напишите улицу и номер дома.":"Зона «по городу» выбрана. Напишите улицу и номер дома.",
+      localized(session,area==="suburb"?"Зона "+namedSuburb+" отмечена как пригород. Теперь напишите улицу и номер дома.":"Зона «по городу» выбрана. Напишите улицу и номер дома.",area==="suburb"?namedSuburb+" қала сыртындағы аймақ ретінде белгіленді. Көше мен үй нөмірін жазыңыз.":"Қала ішіндегі жеткізу таңдалды. Көше мен үй нөмірін жазыңыз."),
       {...session,orderDraft:{...draft,deliveryArea:area,stage:"address"}}
     );
   }
   if(draft.stage==="address"){
-    if(text.trim().length<5)return answerForOrderStep("Укажите улицу и номер дома, чтобы оператор мог проверить адрес.",session);
+    if(text.trim().length<5)return answerForOrderStep(localized(session,"Укажите улицу и номер дома, чтобы оператор мог проверить адрес.","Оператор мекенжайды тексеруі үшін көше мен үй нөмірін жазыңыз."),session);
     try{validateDeliveryArea(draft.deliveryArea??"city",text);}
     catch(error){return answerForOrderStep(error instanceof Error?error.message:"Проверьте зону доставки.",session);}
     const next={...session,orderDraft:{...draft,address:text.trim().slice(0,180),stage:"time" as const}};
@@ -423,7 +424,7 @@ export async function processMessage(
         {...session,orderDraft:startDraft("select_items")}
       );
     }
-    return makeResult("Сначала подберём блюда. Напишите, что хочется, и я покажу позиции из каталога.",session);
+    return makeResult(localized(session,"Сначала подберём блюда. Напишите, что хочется, и я покажу позиции из каталога.","Алдымен тағам таңдайық. Не қалайтыныңызды жазыңыз, мәзірден нақты нұсқаларды көрсетемін."),session);
   }
 
   const knowledgeReply = answerKnowledgeQuestion(text);
@@ -465,10 +466,17 @@ export async function processMessage(
 
   if (!candidates.length) {
     const scope = next.restaurant ? " в меню " + next.restaurant : next.cuisine ? " в выбранном разделе кухни" : "";
+    const alternativesBase=next.restaurant
+      ?findCandidates({query:null,restaurant:next.restaurant})
+      :next.cuisine?findCandidates({query:null,cuisine:next.cuisine}):[];
+    const alternatives=alternativesBase.slice(0,3);
+    const alternativeText=alternatives.length
+      ? (isKazakh?"Нақты мәзірдегі баламалар:\n":"Мына нақты мәзір нұсқаларын қарауға болады:\n")+formatItems(alternatives)
+      : (isKazakh?"Баламаларды таңдау үшін асүй түрін немесе мейрамхананы атаңыз.":"Чтобы подобрать замену, назовите кухню или ресторан.");
     const reply = isKazakh
-      ? "Бұл тағам каталогтан табылмады. Ойдан атау немесе баға қоспаймын. Басқа мейрамханаларды өз бетімше ұсынбаймын."
-      : "Точную позицию"+scope+" в каталоге не нашёл. Не буду придумывать блюдо или цену и не стану самовольно менять ресторан. Могу показать полный каталог.";
-    return makeResult(reply,{...next,lastRecommendationIds:[],pendingUpsellId:null},{aiProvider:extracted.provider});
+      ? "Бұл тағам"+scope+" каталогтан табылмады. Ойдан атау немесе баға қоспаймын.\n"+alternativeText
+      : "Точную позицию"+scope+" в каталоге не нашёл. Не буду придумывать блюдо или цену.\n"+alternativeText;
+    return makeResult(reply,{...next,lastRecommendationIds:alternatives.map((item)=>item.id),pendingUpsellId:null},{recommendations:alternatives,aiProvider:extracted.provider});
   }
 
   const restaurantIsOpen=(name:string)=> {
