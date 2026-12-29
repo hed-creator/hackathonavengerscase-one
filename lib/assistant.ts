@@ -112,8 +112,7 @@ export async function processMessage(message: string, currentSession: unknown): 
     generationConfig: {
       temperature: 0.2,
       maxOutputTokens: 1200,
-      responseMimeType: "application/json",
-      responseSchema
+      responseMimeType: "application/json"
     }
   };
 
