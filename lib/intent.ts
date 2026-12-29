@@ -101,7 +101,7 @@ function detectSpicy(text: string): SpicyPreference | null {
 function extractQuery(text: string, cuisine: string | null, restaurant: string | null): string | null {
   let query = normalizeText(text);
   const stopWords = new Set([
-    "hochu", "hochyu", "hotim", "hotyat", "chto", "nibud", "something", "anything", "neostroe", "neostro", "ne ostro", "ostroe", "ostrogo", "not", "spicy", "mild", "day", "pokazhi", "pokazhite",
+    "hochu", "hochyu", "hotim", "hotyat", "chto", "nibud", "something", "anything", "neostroe", "neostro", "ne ostro", "ostroe", "ostrogo", "not", "spicy", "mild", "ne", "ostro", "day", "pokazhi", "pokazhite",
     "salam", "salem", "na", "nas", "my", "dlya", "chelovek", "cheloveka", "do", "byudzhet", "budget",
     "tenge", "tenges", "tng", "kzt", "ostrogo", "ostroe", "neostroe", "neostro", "ostryi", "bez", "emes", "ashy", "adamga",
     "adam", "eki", "dvoe", "dvoih", "dve", "two", "people", "person", "gost", "pyatero", "troe",
