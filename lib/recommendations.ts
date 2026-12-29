@@ -10,6 +10,7 @@ const cuisineRestaurants:Array<{keys:string[];restaurant:string}> = [
   {keys:["fastfood","халал","курица","шницел"],restaurant:"Friday"},
   {keys:["family","семейн","детск","бала"],restaurant:"Afsona Family"},
   {keys:["bakery","пекар","выпеч","завтрак"],restaurant:"NAN Cakes&Bakes"},
+  {keys:["eastern","восточ","vostochn","oriental"],restaurant:"AFSONA"},
   {keys:["coffee","кофе","кофейн"],restaurant:"Traveler's Coffee"}
 ];
 export function restaurantForCuisine(cuisine:string|null):string|null {
