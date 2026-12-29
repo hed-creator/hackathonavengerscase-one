@@ -143,3 +143,58 @@ test("orders reject unknown menu IDs instead of accepting client-supplied produc
   );
 });
 
+test("a broad non-spicy request asks for cuisine, party size and budget before recommending",async()=>{
+  const result=await processMessage("Хочу что-нибудь неострое",null,{localOnly:true});
+  assert.equal(result.recommendations.length,0);
+  assert.equal(result.upsell,null);
+  assert.equal(result.session.awaitingClarification,true);
+  assert.match(result.reply,/какую кухню предпочитаете/i);
+  assert.match(result.reply,/на сколько человек/i);
+  assert.match(result.reply,/какой бюджет/i);
+});
+
+test("clarification answers are merged into the pending request and then recommendations are returned",async()=>{
+  const first=await processMessage("Хочу что-нибудь неострое",null,{localOnly:true});
+  const second=await processMessage("Азиатскую кухню, нас трое, бюджет 8000 ₸",first.session,{localOnly:true});
+  assert.equal(second.session.cuisine,"asian");
+  assert.equal(second.session.peopleCount,3);
+  assert.equal(second.session.budgetKzt,8000);
+  assert.equal(second.session.awaitingClarification,false);
+  assert.ok(second.recommendations.length>0);
+  assert.ok(second.recommendations.every(item=>item.restaurant==="Wok Point"));
+});
+
+test("a new full request does not inherit party size or budget from the previous request",async()=>{
+  const first=await processMessage("Хочу что-нибудь азиатское, нас двое, до 7000 ₸",null,{localOnly:true});
+  assert.ok(first.recommendations.length>0);
+  const second=await processMessage("Хочу что-нибудь азиатское, но без острого",first.session,{localOnly:true});
+  assert.equal(second.recommendations.length,0);
+  assert.equal(second.session.peopleCount,null);
+  assert.equal(second.session.budgetKzt,null);
+  assert.equal(second.session.spicyPreference,"not_spicy");
+  assert.match(second.reply,/на сколько человек/i);
+  assert.match(second.reply,/какой бюджет/i);
+});
+
+test("a short in-context follow-up such as 'а без острого' keeps the current request",async()=>{
+  const first=await processMessage("Хочу что-нибудь азиатское, нас двое, до 7000 ₸",null,{localOnly:true});
+  const second=await processMessage("А без острого?",first.session,{localOnly:true});
+  assert.ok(second.recommendations.length>0);
+  assert.ok(second.recommendations.every(item=>item.restaurant==="Wok Point"&&item.spiciness==="неострое"));
+  assert.equal(second.session.peopleCount,2);
+  assert.equal(second.session.budgetKzt,7000);
+});
+
+test("short follow-ups do not reuse a stale request after 30 minutes",async()=>{
+  const first=await processMessage("Хочу что-нибудь азиатское, нас двое, до 7000 ₸",null,{localOnly:true});
+  const staleSession={...first.session,updatedAt:new Date(Date.now()-31*60_000).toISOString()};
+  const result=await processMessage("А без острого?",staleSession,{localOnly:true});
+  assert.equal(result.recommendations.length,0);
+  assert.equal(result.session.peopleCount,null);
+  assert.equal(result.session.budgetKzt,null);
+  assert.equal(result.session.restaurant,null);
+  assert.match(result.reply,/какую кухню предпочитаете/i);
+  assert.match(result.reply,/на сколько человек/i);
+  assert.match(result.reply,/какой бюджет/i);
+});
+
