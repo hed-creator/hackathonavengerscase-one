@@ -29,7 +29,7 @@ export interface ExtractedIntent {
   order_intent: "recommendation" | "order" | "unknown";
 }
 export interface CartEntry { id: string; quantity: number; }
-export type ChatOrderStage = "select_items" | "fulfillment" | "area" | "address" | "time" | "time_confirmation" | "payment" | "confirmation";
+export type ChatOrderStage = "select_items" | "fulfillment" | "branch" | "area" | "address" | "time" | "time_confirmation" | "payment" | "confirmation";
 export interface ChatOrderDraft {
   stage: ChatOrderStage;
   fulfillment: Fulfillment | null;
@@ -38,6 +38,7 @@ export interface ChatOrderDraft {
   requestedAt: string | null;
   suggestedAt: string | null;
   paymentMethod: PaymentMethod | null;
+  branchByRestaurant: Record<string, string>;
 }
 
 export interface ChatSession {
