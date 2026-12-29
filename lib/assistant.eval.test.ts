@@ -57,7 +57,7 @@ test("new dish request clears old cuisine and restaurant filters", async () => {
 });
 
 test("short follow-up keeps the current restaurant and applies spice filter", async () => {
-  const first = await processMessage("Хочу что-нибудь азиатское, нас двое", null, { localOnly: true });
+  const first = await processMessage("Хочу что-нибудь азиатское, нас двое, до 7000 ₸", null, { localOnly: true });
   const second = await processMessage("А без острого?", first.session, { localOnly: true });
   assert.ok(second.recommendations.length > 0);
   assert.ok(second.recommendations.every((item) => item.restaurant === "Wok Point"));
