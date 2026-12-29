@@ -24,7 +24,7 @@ LLM (если настроен ключ) возвращает структури
     Visitor
       -> Web UI / Meta webhook
       -> processMessage()
-      -> intent extraction (OpenAI JSON schema or local RU/KZ rules)
+      -> intent extraction (Gemini structured JSON or local RU/KZ rules)
       -> menu search over source JSON
       -> recommendation rules
       -> browser basket
