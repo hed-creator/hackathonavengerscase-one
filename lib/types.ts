@@ -33,6 +33,7 @@ export interface ChatSession {
   id: string; language: Language; cuisine: string | null; restaurant: string | null; query: string | null;
   peopleCount: number | null; budgetKzt: number | null; spicyPreference: SpicyPreference;
   cart: CartEntry[]; upsellDeclined: boolean; lastRecommendationIds: string[]; updatedAt: string;
+  awaitingClarification?: boolean;
 }
 export interface RecommendationResult {
   items: MenuItem[]; subtotalKzt: number; budgetKzt: number | null; budgetExceeded: boolean; note: string | null;
