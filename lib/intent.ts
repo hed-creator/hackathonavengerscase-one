@@ -51,7 +51,7 @@ function detectRestaurant(text:string):string|null {
 function detectCuisine(text:string):string|null {
   const t=normalizeText(text);
   if(/(aziat|panaziat|wok|ramen|rolly|sushi|kimchi)/.test(t))return "asian";
-  if(/(kazakh|qazaq|kazaks|nacional)/.test(t))return "kazakh";
+  if(/(kazakh|qazaq|kazaks|nacional|beshbarmak)/.test(t))return "kazakh";
   if(/(uzbek|uzbeks|plov|lagman|manty)/.test(t))return "uzbek";
   if(/(turetsk|turkish|doner|durum|pide)/.test(t))return "turkish";
   if(/(halal|khalal|halalfast)/.test(t))return "halal";
@@ -68,7 +68,7 @@ function detectSpicy(text:string):SpicyPreference|null {
 }
 function extractQuery(text:string,cuisine:string|null,restaurant:string|null):string|null {
   let query=normalizeText(text);
-  const remove=["hochu","hochyu","chto nibud","nuzhno","day","pokazhi","salam","salem","na","nas","dlya","chelovek","cheloveka","do","byudzhet","budget","tenge","tenges","tng","ostrogo","bez","ostroe","emes","adamga","adam","eki","dvoe","dvoih","dve","two","people","person","gost","pyatero","troe","chetyre","maghan","magan","birde","birdene","pozhaluista","kerek","kuhnya","kuhnyu","food","cuisine","edu","eda"];
+  const remove=["hochu","hochyu","hotim","hoteli","chto nibud","nuzhno","nado","day","pokazhi","salam","salem","na","nas","dlya","chelovek","cheloveka","do","byudzhet","budget","tenge","tenges","tng","ostrogo","bez","ostroe","emes","adamga","adam","eki","dvoe","dvoih","dve","two","people","person","gost","pyatero","troe","chetyre","maghan","magan","birde","birdene","pozhaluista","kerek","kuhnya","kuhnyu","food","cuisine","edu","eda"];
   for(const word of remove)query=query.replace(new RegExp("\\b"+word+"\\b","g")," ");
   query=query.replace(/\b(aziat\w*|panaziat\w*|asian|kazakh\w*|qazaq\w*|uzbek\w*|turetsk\w*|turkish|halal|bakery|coffee|kofein\w*|family|seme\w*)\b/g," ");
   if(cuisine)for(const word of cuisine.split(" "))query=query.replace(new RegExp("\\b"+word+"\\b","g")," ");
@@ -92,10 +92,10 @@ function coerceIntent(value:unknown,fallback:ExtractedIntent):ExtractedIntent {
   const spicy=["not_spicy","spicy","any"].includes(String(input.spicy_preference))?input.spicy_preference as SpicyPreference:fallback.spicy_preference;
   const people=Number(input.people_count),budget=Number(input.budget_kzt);
   return {
-    language,cuisine:typeof input.cuisine==="string"?input.cuisine.slice(0,60):fallback.cuisine,
-    restaurant:typeof input.restaurant==="string"?detectRestaurant(input.restaurant)??fallback.restaurant:fallback.restaurant,
-    query:typeof input.query==="string"?input.query.slice(0,120):fallback.query,
-    people_count:Number.isInteger(people)&&people>=1&&people<=50?people:fallback.people_count,
+    language,cuisine:fallback.cuisine??(typeof input.cuisine==="string"?input.cuisine.slice(0,60):null),
+    restaurant:fallback.restaurant??(typeof input.restaurant==="string"?detectRestaurant(input.restaurant):null),
+    query:fallback.query??(fallback.cuisine?null:(typeof input.query==="string"?input.query.slice(0,120):null)),
+    people_count:fallback.people_count??(Number.isInteger(people)&&people>=1&&people<=50?people:null),
     budget_kzt:Number.isFinite(budget)&&budget>0&&budget<=1_000_000?Math.round(budget):fallback.budget_kzt,
     spicy_preference:spicy,
     order_intent:input.order_intent==="order"||input.order_intent==="recommendation"?input.order_intent:fallback.order_intent
