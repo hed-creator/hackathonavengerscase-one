@@ -10,7 +10,7 @@ export async function POST(request:NextRequest) {
     if(body.message.length>1200)return NextResponse.json({error:"Сообщение слишком длинное. Максимум 1200 символов."},{status:413});
     const prior=body.sessionId&&/^[a-zA-Z0-9_-]{1,100}$/.test(body.sessionId)
       ?await loadSession(body.sessionId).catch(()=>null):null;
-    const current=prior??sanitizeSession(body.session);
+    const current=body.session ? sanitizeSession(body.session) : (prior??sanitizeSession(null));
     const result=await processMessage(body.message,current);
     await saveSession(result.session).catch(()=>undefined);
     return NextResponse.json(result);
