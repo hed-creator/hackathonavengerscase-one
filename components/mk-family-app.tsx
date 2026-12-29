@@ -45,7 +45,7 @@ export default function MkFamilyApp(){
   const [chatMessages,setChatMessages]=useState<Message[]>(starterMessages);
   const [session,setSession]=useState<ChatSession|null>(null);
   const [chatBusy,setChatBusy]=useState(false);
-  const [chatProvider,setChatProvider]=useState<"openai"|"rules"|null>(null);
+  const [chatProvider,setChatProvider]=useState<"gemini"|"rules"|null>(null);
   const [chatRecommendations,setChatRecommendations]=useState<MenuItem[]>([]);
   const [upsell,setUpsell]=useState<MenuItem|null>(null);
   const [orderBusy,setOrderBusy]=useState(false);
@@ -143,7 +143,7 @@ export default function MkFamilyApp(){
         method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({message,session,sessionId:session?.id})
       });
-      const data=await response.json() as {reply:string;session?:ChatSession;recommendations?:MenuItem[];upsell?:MenuItem|null;aiProvider?:"openai"|"rules";error?:string};
+      const data=await response.json() as {reply:string;session?:ChatSession;recommendations?:MenuItem[];upsell?:MenuItem|null;aiProvider?:"gemini"|"rules";error?:string};
       if(!response.ok)throw new Error(data.error||"Не удалось получить ответ.");
       if(data.session)setSession(data.session);
       setChatProvider(data.aiProvider??"rules");
@@ -288,6 +288,14 @@ export default function MkFamilyApp(){
       <button className="button button-light" onClick={()=>setChatOpen(true)}>Начать диалог <span>↗</span></button>
     </section>
 
+    <nav className="mobile-dock" aria-label="Быстрая навигация">
+      <a href="#top"><span>⌂</span><small>Главная</small></a>
+      <a href="#restaurants"><span>◇</span><small>Рестораны</small></a>
+      <a href="#menu"><span>▦</span><small>Меню</small></a>
+      <button type="button" onClick={()=>setChatOpen(true)}><span>✳</span><small>AI-гид</small></button>
+      <button type="button" onClick={()=>setCartOpen(true)}><span>♧{cart.reduce((sum,line)=>sum+line.quantity,0)>0&&<i>{cart.reduce((sum,line)=>sum+line.quantity,0)}</i>}</span><small>Корзина</small></button>
+    </nav>
+
     <footer className="site-footer">
       <a className="brand footer-brand" href="#top"><span className="brand-mark">MK</span><span><strong>MK FAMILY</strong><small>RESTAURANT COLLECTION</small></span></a>
       <p>Демонстрационный AI-гид по ресторанам MK Family.<br/>Не является системой приёма реальных заказов или оплаты.</p>
@@ -312,7 +320,7 @@ export default function MkFamilyApp(){
           <input value={chatInput} onChange={(event)=>setChatInput(event.target.value)} placeholder="Что хочется сегодня?"/>
           <button type="submit" disabled={!chatInput.trim()||chatBusy}>↑</button>
         </form>
-        <div className="chat-footer">AI: {chatProvider==="openai"?"подключён":"локальный разбор запроса"} · цены проверяются по базе</div>
+        <div className="chat-footer">AI: {chatProvider==="gemini"?"Gemini подключён":"локальный разбор запроса"} · цены проверяются по базе</div>
       </section>
     </div>}
 
