@@ -45,7 +45,7 @@ export default function MkFamilyApp(){
   const [chatMessages,setChatMessages]=useState<Message[]>(starterMessages);
   const [session,setSession]=useState<ChatSession|null>(null);
   const [chatBusy,setChatBusy]=useState(false);
-  const [chatProvider,setChatProvider]=useState<"gemini"|"rules"|null>(null);
+  const [chatProvider,setChatProvider]=useState<"gemini"|null>(null);
   const [chatRecommendations,setChatRecommendations]=useState<MenuItem[]>([]);
   const [upsell,setUpsell]=useState<MenuItem|null>(null);
   const [orderBusy,setOrderBusy]=useState(false);
@@ -148,7 +148,7 @@ export default function MkFamilyApp(){
           history:[...chatMessages.slice(-11),{role:"user" as const,text:message}]
         })
       });
-      const data=await response.json() as {reply:string;session?:ChatSession;recommendations?:MenuItem[];upsell?:MenuItem|null;aiProvider?:"gemini"|"rules";error?:string};
+      const data=await response.json() as {reply:string;session?:ChatSession;recommendations?:MenuItem[];upsell?:MenuItem|null;aiProvider?:"gemini";error?:string};
       if(!response.ok)throw new Error(data.error||"Не удалось получить ответ.");
       if(data.session)setSession(data.session);
       setChatProvider(data.aiProvider??"gemini");
@@ -329,7 +329,7 @@ export default function MkFamilyApp(){
           <input value={chatInput} onChange={(event)=>setChatInput(event.target.value)} placeholder="Что хочется сегодня?"/>
           <button type="submit" disabled={!chatInput.trim()||chatBusy}>↑</button>
         </form>
-        <div className="chat-footer">AI: {chatProvider==="gemini"?"Gemini подключён":"локальный разбор запроса"} · цены проверяются по базе</div>
+        <div className="chat-footer">AI: {chatProvider==="gemini"?"Gemini подключён":"ожидание ответа Gemini"} · цены проверяются по базе</div>
       </section>
     </div>}
 
