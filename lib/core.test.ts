@@ -143,6 +143,11 @@ test("orders reject unknown menu IDs instead of accepting client-supplied produc
   );
 });
 
+test("broad preference-only wording is not mistaken for a searchable dish name",()=>{
+  assert.equal(parseIntentLocally("Что-то неострое").query,null);
+  assert.equal(parseIntentLocally("Хочу что-нибудь неострое").query,null);
+});
+
 test("a broad non-spicy request asks for cuisine, party size and budget before recommending",async()=>{
   const result=await processMessage("Хочу что-нибудь неострое",null,{localOnly:true});
   assert.equal(result.recommendations.length,0);
