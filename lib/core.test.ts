@@ -5,7 +5,7 @@ import { calculateDelivery } from "./pricing";
 import { searchMenu } from "./menu";
 import { findCandidates } from "./recommendations";
 import { isOpenByHours } from "./hours";
-import { parseIntentLocally } from "./intent";
+import { extractIntent, parseIntentLocally } from "./intent";
 import { processMessage } from "./assistant";
 
 test("source contains eight restaurants and 763 unique menu IDs",()=>{
@@ -41,6 +41,19 @@ test("Wok Point Margarita uses its actual source ID and price",()=>{
   const item=searchMenu({query:"маргарита",restaurant:"Wok Point"})[0];
   assert.equal(item?.id,"MK075");
   assert.equal(item?.price_kzt,2690);
+});
+test("Gemini provider is optional and missing key uses local rules without network",async()=>{
+  const previous=process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  try {
+    const result=await extractIntent("Нас 5 человек, хотим бешбармак");
+    assert.equal(result.provider,"rules");
+    assert.equal(result.intent.people_count,5);
+    assert.equal(result.intent.query,"beshbarmak");
+  } finally {
+    if(previous===undefined)delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY=previous;
+  }
 });
 test("mixed Russian/Kazakh request extracts people, budget and spice preference",()=>{
   const intent=parseIntentLocally("Сәлем, нас двое, budget 7000, острое емес");
