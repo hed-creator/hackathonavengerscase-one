@@ -329,3 +329,30 @@ h1 em,h2 em{font-weight:500;color:var(--terracotta)}
   .menu-symbol{height:105px}
   .chat-panel{width:100%}
 }
+
+.not-found-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 48px 24px;
+  background: var(--cream);
+  text-align: center;
+}
+.not-found-page h1 {
+  margin: 0;
+  color: var(--forest);
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(40px, 7vw, 68px);
+  font-weight: 500;
+  letter-spacing: -.04em;
+}
+.not-found-page p {
+  max-width: 440px;
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+}

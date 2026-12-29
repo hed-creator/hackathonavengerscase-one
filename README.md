@@ -55,6 +55,19 @@ Runtime-каталог импортирует JSON. CSV и Excel использ�
 - сессия чата сохраняется в браузере;
 - серверное хранение заявок в этом режиме — только in-memory и не подходит для гарантированной работы на Vercel.
 
+## Деплой на Vercel
+
+В корне репозитория находится vercel.json: он закрепляет Framework Preset Next.js, команду npm run build и штатный output Next.js. Не добавляйте rewrite на /index.html — приложение использует Next.js App Router и серверные API.
+
+При подключении GitHub-репозитория к Vercel:
+1. Production Branch: main.
+2. Root Directory: корень репозитория (./).
+3. Framework Preset: Next.js (также закреплён в vercel.json).
+4. Output Directory: не переопределять; использовать значение Next.js по умолчанию.
+5. После каждого merge в main проверять самый новый Production Deployment и назначение production-домена на него.
+
+Если конкретный deployment URL открывается, а пользовательский домен отдаёт 404, проверьте Settings → Domains: домен должен быть привязан к этому проекту и Production environment. Параметр Root Directory хранится в настройках Vercel и не может быть задан через vercel.json.
+
 ## Проверка данных и тесты
 
     npm run validate:data
