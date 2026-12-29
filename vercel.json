@@ -3,5 +3,5 @@
   "framework": "nextjs",
   "buildCommand": "npm run build",
   "installCommand": "npm install --no-audit --no-fund",
-  "outputDirectory": null
+  "outputDirectory": ".next"
 }
