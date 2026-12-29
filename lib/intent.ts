@@ -120,7 +120,7 @@ export async function extractIntent(text:string,session?:ChatSession):Promise<{i
       },
       required:["language","cuisine","restaurant","query","people_count","budget_kzt","spicy_preference","order_intent"]
     };
-    const model=process.env.GEMINI_MODEL||"gemini-3.8-flash";
+    const model=process.env.GEMINI_MODEL||"gemini-helium";
     const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{
       method:"POST",
       headers:{"x-goog-api-key":key,"Content-Type":"application/json"},
