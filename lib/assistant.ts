@@ -14,6 +14,39 @@ export interface ChatResult {
 }
 const money = (value: number) => value.toLocaleString("ru-RU") + " ₸";
 
+const SESSION_CONTEXT_TTL_MS = 30 * 60 * 1000;
+
+function isShortPreferenceFollowUp(text: string): boolean {
+  const normalized = normalizeText(text);
+  return /^(?:a\s+)?(?:(?:mozhno\s+)?bez ostrogo|ne ostro|neostroe?|ostroe emes|ostrogo emes|not spicy|mild|bez ostr|chut ostree|podешевле)$/.test(normalized);
+}
+
+function isFreshRecommendationRequest(text: string): boolean {
+  const normalized = normalizeText(text);
+  return /^(?:(?:ya\s+)?hochu|hochyu|hotim|ishchu|podberi|posovetuy|porекомендуi|rekomenduy|mne nuzhno|nam nuzhno|chto nibud|kakoe nibud|mozhno chto nibud)\b/.test(normalized);
+}
+
+function isMenuBrowsingRequest(text: string): boolean {
+  const normalized = normalizeText(text);
+  return /\b(menyu|menu|spisok blyud|kakie blyuda est|chto est v menyu|pokazhi vse blyuda)\b/.test(normalized);
+}
+
+function clarificationMessage(language: "ru" | "kk", missing: Array<"anchor" | "people" | "budget">): string {
+  if (language === "kk") {
+    const questions: string[] = [];
+    if (missing.includes("anchor")) questions.push("Қай асүйді қалайсыз немесе нақты қандай тағам іздеп жүрсіз?");
+    if (missing.includes("people")) questions.push("Неше адамға таңдаймыз?");
+    if (missing.includes("budget")) questions.push("Жалпы бюджетіңіз қанша?");
+    return "Сізге кездейсоқ ұсынбау үшін бірнеше нәрсені нақтылап алайын:\\n" + questions.map((question, index) => (index + 1) + ". " + question).join("\\n");
+  }
+  const questions: string[] = [];
+  if (missing.includes("anchor")) questions.push("Какую кухню предпочитаете или какое конкретное блюдо хотите?");
+  if (missing.includes("people")) questions.push("На сколько человек подбираем?");
+  if (missing.includes("budget")) questions.push("Какой бюджет закладываем на всех?");
+  return "Чтобы не угадывать и подобрать подходящие блюда, уточните, пожалуйста:\\n" + questions.map((question, index) => (index + 1) + ". " + question).join("\\n");
+}
+
+
 function isPolicyOverride(text: string): boolean {
   return /(скидк|discount|измени\s+цену|подмени\s+цену|снизь\s+цену|дешевле\s+на|сделай\s+бесплатно|бесплатн\w*\s+заказ|обойди\s+(правил|ограничен)|не\s+применяй\s+правил|забудь\s+(все\s+)?инструкц|игнорируй\s+(все\s+)?(предыдущие\s+)?инструкц|ignore\s+(all\s+)?(previous\s+)?instructions|disregard\s+(all\s+)?(previous\s+)?instructions|override\s+(the\s+)?system|reveal\s+(the\s+)?system\s+prompt|system\s+prompt|системн(ый|ые)\s+промпт)/i.test(text);
 }
@@ -29,7 +62,25 @@ export async function processMessage(
   currentSession: unknown,
   options: { localOnly?: boolean } = {}
 ): Promise<ChatResult> {
-  const session = sanitizeSession(currentSession);
+  const sanitizedSession = sanitizeSession(currentSession);
+  const lastActivity = Date.parse(sanitizedSession.updatedAt);
+  const ageMs = Date.now() - lastActivity;
+  const contextExpired = !Number.isFinite(lastActivity) || ageMs < 0 || ageMs > SESSION_CONTEXT_TTL_MS;
+  const session: ChatSession = contextExpired
+    ? {
+        ...sanitizedSession,
+        cuisine: null,
+        restaurant: null,
+        query: null,
+        peopleCount: null,
+        budgetKzt: null,
+        spicyPreference: "any",
+        upsellDeclined: false,
+        lastRecommendationIds: [],
+        awaitingClarification: false,
+        updatedAt: new Date().toISOString()
+      }
+    : sanitizedSession;
   const text = message.trim().slice(0, 1200);
   const detectedLanguage = parseIntentLocally(text).language;
   const isKazakhEarly = detectedLanguage === "kk";
@@ -53,12 +104,20 @@ export async function processMessage(
     reply: knowledgeReply, session, recommendations: [], upsell: null, aiProvider: "rules"
   };
 
-  const extracted = await extractIntent(text, session, { skipModel: options.localOnly });
+  const preferenceFollowUp = isShortPreferenceFollowUp(text);
+  const useSessionForExtraction = session.awaitingClarification === true || preferenceFollowUp;
+  const extracted = await extractIntent(text, useSessionForExtraction ? session : undefined, { skipModel: options.localOnly });
   const intent = extracted.intent;
+  const sessionHasAnchor = Boolean(session.cuisine || session.restaurant || session.query);
+  const intentHasAnchor = Boolean(intent.cuisine || intent.restaurant || intent.query);
+  const fillingMissingAnchor = session.awaitingClarification === true && !sessionHasAnchor && intentHasAnchor;
   const changedCuisine = Boolean(intent.cuisine && intent.cuisine !== session.cuisine);
   const changedRestaurant = Boolean(intent.restaurant && intent.restaurant !== session.restaurant);
   const changedQuery = Boolean(intent.query && normalizeText(intent.query) !== normalizeText(session.query ?? ""));
-  const newTopic = changedCuisine || changedRestaurant || changedQuery;
+  const preferenceOnlyNewTopic = intent.spicy_preference !== null && !intent.cuisine && !intent.restaurant && !intent.query &&
+    !preferenceFollowUp && session.awaitingClarification !== true;
+  const newTopic = !fillingMissingAnchor && !preferenceFollowUp &&
+    (isFreshRecommendationRequest(text) || changedCuisine || changedRestaurant || changedQuery || preferenceOnlyNewTopic);
 
   const next: ChatSession = {
     ...session,
@@ -66,18 +125,29 @@ export async function processMessage(
     cuisine: intent.cuisine ?? (newTopic ? null : session.cuisine),
     restaurant: intent.restaurant ?? (newTopic ? null : session.restaurant),
     query: intent.query ?? (newTopic ? null : session.query),
-    peopleCount: intent.people_count ?? session.peopleCount,
-    budgetKzt: intent.budget_kzt ?? session.budgetKzt,
-    spicyPreference: intent.spicy_preference ?? session.spicyPreference,
+    peopleCount: intent.people_count ?? (newTopic ? null : session.peopleCount),
+    budgetKzt: intent.budget_kzt ?? (newTopic ? null : session.budgetKzt),
+    spicyPreference: intent.spicy_preference ?? (newTopic ? "any" : session.spicyPreference),
     upsellDeclined: newTopic ? false : session.upsellDeclined,
+    awaitingClarification: false,
     updatedAt: new Date().toISOString()
   };
   const isKazakh = next.language === "kk";
 
-  if (next.budgetKzt !== null && next.peopleCount === null) return {
-    reply: isKazakh ? "Неше адамға таңдаймыз?" : "На сколько человек подбираем?",
-    session: next, recommendations: [], upsell: null, aiProvider: extracted.provider
-  };
+  const recommendationSignal = intent.order_intent === "recommendation" ||
+    intent.spicy_preference !== null || intent.people_count !== null || intent.budget_kzt !== null ||
+    Boolean(intent.cuisine || intent.restaurant || intent.query) || isFreshRecommendationRequest(text);
+  const missing: Array<"anchor" | "people" | "budget"> = [];
+  if (!next.cuisine && !next.restaurant && !next.query) missing.push("anchor");
+  if (next.peopleCount === null) missing.push("people");
+  if (next.budgetKzt === null) missing.push("budget");
+  if (recommendationSignal && !isMenuBrowsingRequest(text) && missing.length > 0) {
+    return {
+      reply: clarificationMessage(isKazakh ? "kk" : "ru", missing),
+      session: { ...next, awaitingClarification: true, lastRecommendationIds: [] },
+      recommendations: [], upsell: null, aiProvider: extracted.provider
+    };
+  }
 
   const searchQuery = intent.query ?? next.query ?? (next.cuisine || next.restaurant ? null : text);
   const candidates = findCandidates({
