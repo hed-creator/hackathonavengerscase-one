@@ -72,3 +72,33 @@ test("chat fails explicitly when Gemini key is missing instead of using local ru
     else process.env.GEMINI_API_KEY = originalKey;
   }
 });
+
+
+test("chat drops catalogue recommendations that exceed the extracted total budget", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "unit-test-only";
+  const first = menuItems[0];
+  const second = menuItems.find((item) => item.restaurant === first.restaurant && item.id !== first.id);
+  assert.ok(second);
+  globalThis.fetch = (async () => new Response(JSON.stringify({
+    candidates: [{ content: { parts: [{ text: JSON.stringify({
+      reply: "Проверяю набор.",
+      recommendation_ids: [first.id, second.id],
+      upsell_id: null,
+      language: "ru",
+      restaurant: first.restaurant,
+      budget_kzt: first.price_kzt + second.price_kzt - 1,
+      spicy_preference: "any"
+    }) }] } }]
+  }), { status: 200, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+  try {
+    const result = await processMessage("Нас двое, общий бюджет ограничен", null);
+    assert.deepEqual(result.recommendations, []);
+    assert.equal(result.upsell, null);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = originalKey;
+  }
+});
