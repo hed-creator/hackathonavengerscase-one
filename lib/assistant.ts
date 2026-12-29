@@ -9,7 +9,7 @@ import { getMenuItemById } from "./menu";
 import { deliveryRules, restaurants } from "./data";
 import { formatAktobeDate, isRestaurantOpen } from "./hours";
 import type {
-  ChatOrderDraft, ChatSession, MenuItem, StoredOrder, Fulfillment, DeliveryArea, PaymentMethod
+  Branch, ChatOrderDraft, ChatSession, MenuItem, StoredOrder, Fulfillment, DeliveryArea, PaymentMethod
 } from "./types";
 
 export interface ChatResult {
@@ -76,7 +76,7 @@ function findRequirements(session:ChatSession) {
     const selected=session.orderDraft?.branchByRestaurant[restaurantName];
     const branch=restaurant.branches.find((entry)=>entry.address===selected)??restaurant.branches[0];
     return branch?{restaurantName,branch}:null;
-  }).filter((entry):entry is {restaurantName:string;branch:NonNullable<typeof entry> extends never?never:typeof entry.branch}=>Boolean(entry));
+  }).filter((entry):entry is {restaurantName:string;branch:Branch}=>Boolean(entry));
 }
 function findMissingBranch(session:ChatSession):string|null {
   for(const entry of findRequirements(session)){
@@ -158,15 +158,14 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
   }
   if(draft.stage==="select_items"){
     const ids=session.lastRecommendationIds;
-    const all=isAffirmative(text)||/(all|все|оба|обе|барлы|бәрін)/i.test(normalized);
+    const all=isAffirmative(text)||/(all|vse|все|oba|обa|оба|обе|barly|barin|барлы|бәрін)/i.test(normalized);
     let selected:string[]=[];
     if(all)selected=ids;
     else {
+      const ordinal=/(first|pervoe|pervyi|one|birinshi|бірінші)/i.test(normalized)?1:/(second|vtoroe|vtoroi|ekiинши|екінші)/i.test(normalized)?2:/(third|trete|tretii|ushinshi|үшінші)/i.test(normalized)?3:null;
       const numberMatch=normalized.match(/\b([1-9])\b/);
-      if(numberMatch){
-        const index=Number(numberMatch[1])-1;
-        if(ids[index])selected=[ids[index]];
-      }
+      const requestedIndex=ordinal??(numberMatch?Number(numberMatch[1]):null);
+      if(requestedIndex!==null&&ids[requestedIndex-1])selected=[ids[requestedIndex-1]];
       if(!selected.length){
         const named=ids.filter((id)=>{
           const item=getMenuItemById(id);
@@ -252,7 +251,7 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
   if(draft.stage==="area"){
     const namedSuburb=deliveryRules.suburb.find((name)=>normalizeText(name)!=="prigorod"&&normalized.includes(normalizeText(name)));
     const genericSuburb=/(пригород|за городом|suburb|qala syrty|қала сыртында)/i.test(text);
-    const city=/(по городу|город|актобе|city|қала ішінде|qala ishinde)/i.test(text);
+    const city=/(po gorodu|gorod|aktobe|city|qala ishinde|по городу|город|актобе|қала ішінде)/i.test(normalized);
     const area:DeliveryArea|null=namedSuburb||genericSuburb?"suburb":city?"city":null;
     if(!area){
       return answerForOrderStep("Уточните зону доставки: по городу или пригород. Пригородные зоны из каталога: "+deliveryRules.suburb.filter((name)=>normalizeText(name)!=="prigorod").join(", ")+".",session);
@@ -262,7 +261,7 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
     }
     return answerForOrderStep(
       area==="suburb"?"Зона "+namedSuburb+" отмечена как пригород. Теперь напишите улицу и номер дома.":"Зона «по городу» выбрана. Напишите улицу и номер дома.",
-      {...session,orderDraft:{...draft,deliveryArea:area}}
+      {...session,orderDraft:{...draft,deliveryArea:area,stage:"address"}}
     );
   }
   if(draft.stage==="address"){
