@@ -3,359 +3,642 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { ChatSession, MenuItem, Restaurant, StoredOrder } from "@/lib/types";
 
-type CartLine={item:MenuItem;quantity:number};
-type Message={role:"assistant"|"user";text:string};
-type MenuResponse={total:number;items:MenuItem[];restaurants:Restaurant[];categories:string[]};
+type CartLine = { item: MenuItem; quantity: number };
+type Message = { role: "assistant" | "user"; text: string };
+type MenuResponse = { total: number; items: MenuItem[]; restaurants: Restaurant[]; categories: string[] };
+type ChatResponse = {
+  reply: string;
+  session?: ChatSession;
+  recommendations?: MenuItem[];
+  upsell?: MenuItem | null;
+  cartItems?: MenuItem[];
+  order?: StoredOrder;
+  aiProvider?: "gemini" | "rules";
+  error?: string;
+};
 
-const money=(value:number)=>value.toLocaleString("ru-RU")+" ₸";
-function localDateTimeValue(date:Date){
-  const pad=(n:number)=>String(n).padStart(2,"0");
-  return date.getFullYear()+"-"+pad(date.getMonth()+1)+"-"+pad(date.getDate())+"T"+pad(date.getHours())+":"+pad(date.getMinutes());
+const money = (value: number) => value.toLocaleString("ru-RU") + " ₸";
+const suburbOptions = ["Нур-Сити", "Келешек", "Заречный"];
+
+function localDateTimeValue(date: Date) {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) +
+    "T" + pad(date.getHours()) + ":" + pad(date.getMinutes());
 }
-const starterMessages:Message[]=[{
-  role:"assistant",
-  text:"Сәлем! Я помогу выбрать блюда среди восьми ресторанов MK Family. Напишите, что хочется, на сколько человек и какой бюджет. Я использую только позиции и цены из каталога."
+
+function createSession(cart: CartLine[] = []): ChatSession {
+  const id = typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : "mk-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  return {
+    id, language: "ru", cuisine: null, restaurant: null, query: null,
+    peopleCount: null, budgetKzt: null, spicyPreference: "any",
+    cart: cart.map((line) => ({ id: line.item.id, quantity: line.quantity })),
+    upsellDeclined: false, pendingUpsellId: null, orderDraft: null,
+    lastRecommendationIds: [], updatedAt: new Date().toISOString()
+  };
+}
+
+const initialMessages: Message[] = [{
+  role: "assistant",
+  text: "Сәлем! Я помогу выбрать блюда из восьми ресторанов MK Family. Напишите, что хочется, для скольких человек и какой бюджет. Все блюда и цены сверяю с меню."
 }];
 
-export default function MkFamilyApp(){
-  const [restaurants,setRestaurants]=useState<Restaurant[]>([]);
-  const [categories,setCategories]=useState<string[]>([]);
-  const [items,setItems]=useState<MenuItem[]>([]);
-  const [total,setTotal]=useState(0);
-  const [page,setPage]=useState(1);
-  const [query,setQuery]=useState("");
-  const [restaurantFilter,setRestaurantFilter]=useState("");
-  const [categoryFilter,setCategoryFilter]=useState("");
-  const [spicyFilter,setSpicyFilter]=useState("any");
-  const [sort,setSort]=useState("relevance");
-  const [minPrice,setMinPrice]=useState("");
-  const [maxPrice,setMaxPrice]=useState("");
-  const [catalogLoading,setCatalogLoading]=useState(true);
-  const [cart,setCart]=useState<CartLine[]>([]);
-  const [cartOpen,setCartOpen]=useState(false);
-  const [checkoutOpen,setCheckoutOpen]=useState(false);
-  const [fulfillment,setFulfillment]=useState<"delivery"|"pickup">("delivery");
-  const [area,setArea]=useState<"city"|"suburb">("city");
-  const [address,setAddress]=useState("");
-  const [payment,setPayment]=useState<"cash"|"card"|"simulated">("simulated");
-  const [requestedAt,setRequestedAt]=useState(()=>localDateTimeValue(new Date(Date.now()+90*60_000)));
-  const [branchByRestaurant,setBranchByRestaurant]=useState<Record<string,string>>({});
-  const [chatOpen,setChatOpen]=useState(false);
-  const [chatInput,setChatInput]=useState("");
-  const [chatMessages,setChatMessages]=useState<Message[]>(starterMessages);
-  const [session,setSession]=useState<ChatSession|null>(null);
-  const [chatBusy,setChatBusy]=useState(false);
-  const [chatProvider,setChatProvider]=useState<"gemini"|"rules"|null>(null);
-  const [chatRecommendations,setChatRecommendations]=useState<MenuItem[]>([]);
-  const [upsell,setUpsell]=useState<MenuItem|null>(null);
-  const [orderBusy,setOrderBusy]=useState(false);
-  const [orderResult,setOrderResult]=useState<StoredOrder|null>(null);
-  const [notice,setNotice]=useState("");
+export default function MkFamilyApp() {
+  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [items, setItems] = useState<MenuItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [query, setQuery] = useState("");
+  const [restaurantFilter, setRestaurantFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [spicyFilter, setSpicyFilter] = useState("any");
+  const [sort, setSort] = useState("relevance");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [fulfillment, setFulfillment] = useState<"delivery" | "pickup">("delivery");
+  const [area, setArea] = useState<"city" | "suburb">("city");
+  const [suburbName, setSuburbName] = useState("Нур-Сити");
+  const [address, setAddress] = useState("");
+  const [payment, setPayment] = useState<"cash" | "card" | "simulated">("simulated");
+  const [requestedAt, setRequestedAt] = useState(() => localDateTimeValue(new Date(Date.now() + 90 * 60_000)));
+  const [branchByRestaurant, setBranchByRestaurant] = useState<Record<string, string>>({});
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatInput, setChatInput] = useState("");
+  const [chatMessages, setChatMessages] = useState<Message[]>(initialMessages);
+  const [session, setSession] = useState<ChatSession | null>(null);
+  const [chatBusy, setChatBusy] = useState(false);
+  const [chatProvider, setChatProvider] = useState<"gemini" | "rules" | null>(null);
+  const [chatRecommendations, setChatRecommendations] = useState<MenuItem[]>([]);
+  const [upsell, setUpsell] = useState<MenuItem | null>(null);
+  const [orderBusy, setOrderBusy] = useState(false);
+  const [orderResult, setOrderResult] = useState<StoredOrder | null>(null);
+  const [notice, setNotice] = useState("");
+  const [activeTab, setActiveTab] = useState("home");
 
-  useEffect(()=>{
-    try{
-      const savedCart=localStorage.getItem("mk-family-cart");
-      if(savedCart){
-        const parsed=JSON.parse(savedCart) as CartLine[];
-        if(Array.isArray(parsed))setCart(parsed.filter((line)=>line?.item?.id&&Number.isInteger(line.quantity)&&line.quantity>0));
+  useEffect(() => {
+    try {
+      const savedCart = localStorage.getItem("mk-family-cart");
+      if (savedCart) {
+        const parsed = JSON.parse(savedCart) as CartLine[];
+        if (Array.isArray(parsed)) setCart(parsed.filter((line) =>
+          line?.item?.id && Number.isInteger(line.quantity) && line.quantity > 0
+        ));
       }
-      const savedSession=localStorage.getItem("mk-family-session");
-      if(savedSession){
-        const parsed=JSON.parse(savedSession) as ChatSession;
-        setSession(parsed);
+      const savedSession = localStorage.getItem("mk-family-session");
+      if (savedSession) setSession(JSON.parse(savedSession) as ChatSession);
+      const savedMessages = localStorage.getItem("mk-family-messages");
+      if (savedMessages) {
+        const parsed = JSON.parse(savedMessages) as Message[];
+        if (Array.isArray(parsed) && parsed.length) setChatMessages(parsed.slice(-40));
       }
-      const savedMessages=localStorage.getItem("mk-family-messages");
-      if(savedMessages){
-        const parsed=JSON.parse(savedMessages) as Message[];
-        if(Array.isArray(parsed)&&parsed.length)setChatMessages(parsed.slice(-40));
-      }
-    }catch{/* Ignore invalid browser cache and start a clean demo session. */}
-  },[]);
+    } catch {
+      // Invalid browser cache is ignored; source catalogue remains available.
+    }
+  }, []);
 
-  useEffect(()=>{
-    try{localStorage.setItem("mk-family-cart",JSON.stringify(cart));}catch{/* Storage can be disabled. */}
-  },[cart]);
+  useEffect(() => {
+    try { localStorage.setItem("mk-family-cart", JSON.stringify(cart)); } catch { /* Optional storage. */ }
+  }, [cart]);
 
-  useEffect(()=>{
-    try{
-      if(session)localStorage.setItem("mk-family-session",JSON.stringify(session));
-      localStorage.setItem("mk-family-messages",JSON.stringify(chatMessages.slice(-40)));
-    }catch{/* Browser storage is optional. */}
-  },[session,chatMessages]);
+  useEffect(() => {
+    try {
+      if (session) localStorage.setItem("mk-family-session", JSON.stringify(session));
+      localStorage.setItem("mk-family-messages", JSON.stringify(chatMessages.slice(-40)));
+    } catch {
+      // The chat remains usable when browser storage is unavailable.
+    }
+  }, [session, chatMessages]);
 
-  useEffect(()=>{
-    const controller=new AbortController();
-    async function load(){
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
       setCatalogLoading(true);
-      const params=new URLSearchParams({
-        page:String(page),pageSize:"24",query,restaurant:restaurantFilter,category:categoryFilter,
-        spicy:spicyFilter,sort
+      const params = new URLSearchParams({
+        page: String(page), pageSize: "24", query, restaurant: restaurantFilter,
+        category: categoryFilter, spicy: spicyFilter, sort
       });
-      if(minPrice)params.set("minPrice",minPrice);
-      if(maxPrice)params.set("maxPrice",maxPrice);
-      try{
-        const response=await fetch("/api/menu?"+params.toString(),{signal:controller.signal});
-        if(!response.ok)throw new Error("Menu request failed");
-        const data=await response.json() as MenuResponse;
-        setItems(data.items);setTotal(data.total);setRestaurants(data.restaurants);setCategories(data.categories);
-      }catch(error){
-        if(error instanceof Error&&error.name!=="AbortError")setNotice("Не удалось обновить каталог. Перезагрузите страницу.");
-      }finally{if(!controller.signal.aborted)setCatalogLoading(false);}
+      if (minPrice) params.set("minPrice", minPrice);
+      if (maxPrice) params.set("maxPrice", maxPrice);
+      try {
+        const response = await fetch("/api/menu?" + params.toString(), { signal: controller.signal });
+        if (!response.ok) throw new Error("Menu request failed");
+        const data = await response.json() as MenuResponse;
+        setItems(data.items);
+        setTotal(data.total);
+        setRestaurants(data.restaurants);
+        setCategories(data.categories);
+      } catch (error) {
+        if (error instanceof Error && error.name !== "AbortError") setNotice("Не удалось обновить меню. Проверьте соединение и повторите поиск.");
+      } finally {
+        if (!controller.signal.aborted) setCatalogLoading(false);
+      }
     }
     void load();
-    return ()=>controller.abort();
-  },[page,query,restaurantFilter,categoryFilter,spicyFilter,sort,minPrice,maxPrice]);
+    return () => controller.abort();
+  }, [page, query, restaurantFilter, categoryFilter, spicyFilter, sort, minPrice, maxPrice]);
 
-  const subtotal=useMemo(()=>cart.reduce((sum,line)=>sum+line.item.price_kzt*line.quantity,0),[cart]);
-  const restaurantTotals=useMemo(()=>{
-    const values=new Map<string,number>();
-    for(const line of cart)values.set(line.item.restaurant,(values.get(line.item.restaurant)||0)+line.item.price_kzt*line.quantity);
+  const subtotal = useMemo(
+    () => cart.reduce((sum, line) => sum + line.item.price_kzt * line.quantity, 0),
+    [cart]
+  );
+  const restaurantTotals = useMemo(() => {
+    const values = new Map<string, number>();
+    for (const line of cart) values.set(
+      line.item.restaurant,
+      (values.get(line.item.restaurant) ?? 0) + line.item.price_kzt * line.quantity
+    );
     return [...values.entries()];
-  },[cart]);
-  const estimatedDelivery=useMemo(()=>{
-    if(fulfillment==="pickup")return 0;
-    return restaurantTotals.reduce((sum,[,amount])=>{
-      const threshold=area==="suburb"?15000:7000;
-      return sum+(amount>=threshold?0:600);
-    },0);
-  },[area,fulfillment,restaurantTotals]);
+  }, [cart]);
+  const estimatedDelivery = useMemo(() => {
+    if (fulfillment === "pickup") return 0;
+    return restaurantTotals.reduce((sum, [, amount]) => {
+      const threshold = area === "suburb" ? 15_000 : 7_000;
+      return sum + (amount >= threshold ? 0 : 600);
+    }, 0);
+  }, [area, fulfillment, restaurantTotals]);
+  const cartCount = cart.reduce((sum, line) => sum + line.quantity, 0);
+  const activeOrderStage = session?.orderDraft?.stage ?? null;
 
-  function addToCart(item:MenuItem){
-    setCart((current)=>{
-      const found=current.find((line)=>line.item.id===item.id);
-      return found?current.map((line)=>line.item.id===item.id?{...line,quantity:Math.min(99,line.quantity+1)}:line):[...current,{item,quantity:1}];
-    });
-    setNotice(item.name+" добавлено в корзину.");
+  function syncSessionCart(current: ChatSession | null, nextCart: CartLine[]): ChatSession {
+    return {
+      ...(current ?? createSession(nextCart)),
+      cart: nextCart.map((line) => ({ id: line.item.id, quantity: line.quantity })),
+      updatedAt: new Date().toISOString()
+    };
   }
-  function changeQuantity(id:string,quantity:number){
-    setCart((current)=>quantity<=0?current.filter((line)=>line.item.id!==id):current.map((line)=>line.item.id===id?{...line,quantity:Math.min(99,quantity)}:line));
-  }
-  function setFilter(setter:(value:string)=>void,value:string){setter(value);setPage(1);}
 
-  async function sendChat(){
-    const message=chatInput.trim();
-    if(!message||chatBusy)return;
+  function addToCart(item: MenuItem) {
+    const currentTotal = cart.reduce((sum, line) => sum + line.item.price_kzt * line.quantity, 0);
+    const budget = session?.budgetKzt ?? null;
+    const existing = cart.find((line) => line.item.id === item.id);
+    const projected = currentTotal + item.price_kzt;
+    if (budget !== null && projected > budget) {
+      setNotice("Не добавил позицию: сумма " + money(projected) + " превысит ваш бюджет " + money(budget) + ".");
+      return;
+    }
+    const next = existing
+      ? cart.map((line) => line.item.id === item.id ? { ...line, quantity: Math.min(99, line.quantity + 1) } : line)
+      : [...cart, { item, quantity: 1 }];
+    setCart(next);
+    setSession((current) => syncSessionCart(current, next));
+    setNotice(item.name + " добавлено в корзину.");
+  }
+
+  function changeQuantity(id: string, quantity: number) {
+    const next = quantity <= 0
+      ? cart.filter((line) => line.item.id !== id)
+      : cart.map((line) => line.item.id === id ? { ...line, quantity: Math.min(99, quantity) } : line);
+    const budget = session?.budgetKzt ?? null;
+    const nextTotal = next.reduce((sum, line) => sum + line.item.price_kzt * line.quantity, 0);
+    if (budget !== null && nextTotal > budget) {
+      setNotice("Эта корзина выше бюджета " + money(budget) + ". Уменьшите количество или уточните бюджет в чате.");
+      return;
+    }
+    setCart(next);
+    setSession((current) => current ? syncSessionCart(current, next) : current);
+  }
+
+  function setFilter(setter: (value: string) => void, value: string) {
+    setter(value);
+    setPage(1);
+  }
+
+  async function sendChat(overrideMessage?: string) {
+    const message = (overrideMessage ?? chatInput).trim();
+    if (!message || chatBusy) return;
     setChatInput("");
-    setChatMessages((current)=>[...current,{role:"user",text:message}]);
+    setChatMessages((current) => [...current, { role: "user", text: message }]);
     setChatBusy(true);
-    try{
-      const response=await fetch("/api/chat",{
-        method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({message,session,sessionId:session?.id})
+    const outgoingSession = syncSessionCart(session, cart);
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message, session: outgoingSession, sessionId: outgoingSession.id })
       });
-      const data=await response.json() as {reply:string;session?:ChatSession;recommendations?:MenuItem[];upsell?:MenuItem|null;aiProvider?:"gemini"|"rules";error?:string};
-      if(!response.ok)throw new Error(data.error||"Не удалось получить ответ.");
-      if(data.session)setSession(data.session);
-      setChatProvider(data.aiProvider??"rules");
-      setChatRecommendations(data.recommendations??[]);
-      setUpsell(data.upsell??null);
-      setChatMessages((current)=>[...current,{role:"assistant",text:data.reply}]);
-    }catch(error){
-      setChatMessages((current)=>[...current,{role:"assistant",text:error instanceof Error?error.message:"Сервис временно недоступен."}]);
-    }finally{setChatBusy(false);}
+      const data = await response.json() as ChatResponse;
+      if (!response.ok) throw new Error(data.error || "Не удалось получить ответ.");
+      if (data.session) {
+        setSession(data.session);
+        if (data.cartItems) {
+          const itemsById = new Map(data.cartItems.map((item) => [item.id, item]));
+          setCart(data.session.cart.flatMap((entry) => {
+            const item = itemsById.get(entry.id);
+            return item ? [{ item, quantity: entry.quantity }] : [];
+          }));
+        }
+      }
+      setChatProvider(data.aiProvider ?? "rules");
+      setChatRecommendations(data.recommendations ?? []);
+      setUpsell(data.upsell ?? null);
+      setChatMessages((current) => [...current, { role: "assistant", text: data.reply }]);
+      if (data.order) {
+        setOrderResult(data.order);
+        setCart([]);
+        setChatRecommendations([]);
+        setUpsell(null);
+        setCartOpen(false);
+        setCheckoutOpen(false);
+      }
+    } catch (error) {
+      setChatMessages((current) => [...current, {
+        role: "assistant",
+        text: error instanceof Error ? error.message : "Сервис временно недоступен. Повторите запрос."
+      }]);
+    } finally {
+      setChatBusy(false);
+    }
   }
 
-  function declineUpsell(){
+  async function declineUpsell() {
     setUpsell(null);
-    setSession((current)=>current?{...current,upsellDeclined:true}:current);
-    setChatMessages((current)=>[...current,{role:"assistant",text:"Хорошо, не буду предлагать дополнение к этому заказу."}]);
+    await sendChat("Нет, не нужно");
   }
 
-  async function submitOrder(event:FormEvent<HTMLFormElement>){
+  function acceptUpsell() {
+    if (!upsell) return;
+    addToCart(upsell);
+    setSession((current) => current ? { ...current, pendingUpsellId: null } : current);
+    setUpsell(null);
+  }
+
+  async function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if(!cart.length){setNotice("Корзина пуста.");return;}
-    setOrderBusy(true);setOrderResult(null);
-    const branchMap:Record<string,string>={...branchByRestaurant};
-    for(const [name] of restaurantTotals){
-      if(!branchMap[name]){
-        const found=restaurants.find((restaurant)=>restaurant.name===name);
-        if(found?.branches[0])branchMap[name]=found.branches[0].address;
+    if (!cart.length) {
+      setNotice("Корзина пуста. Добавьте блюда перед оформлением.");
+      return;
+    }
+    setOrderBusy(true);
+    setOrderResult(null);
+    const branchMap: Record<string, string> = { ...branchByRestaurant };
+    for (const [name] of restaurantTotals) {
+      if (!branchMap[name]) {
+        const restaurant = restaurants.find((entry) => entry.name === name);
+        if (restaurant?.branches[0]) branchMap[name] = restaurant.branches[0].address;
       }
     }
-    try{
-      const response=await fetch("/api/orders",{
-        method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({
-          items:cart.map((line)=>({id:line.item.id,quantity:line.quantity})),
-          fulfillment,deliveryArea:area,address,branchByRestaurant:branchMap,
-          requestedAt:new Date(requestedAt).toISOString(),paymentMethod:payment
+    const fullAddress = fulfillment === "delivery" && area === "suburb"
+      ? suburbName + ", " + address
+      : address;
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: cart.map((line) => ({ id: line.item.id, quantity: line.quantity })),
+          fulfillment, deliveryArea: area, address: fullAddress,
+          branchByRestaurant: branchMap,
+          requestedAt: new Date(requestedAt).toISOString(), paymentMethod: payment
         })
       });
-      const data=await response.json() as {order?:StoredOrder;error?:string};
-      if(!response.ok)throw new Error(data.error||"Не удалось сформировать заявку.");
-      if(data.order){setOrderResult(data.order);setCart([]);setCheckoutOpen(false);setCartOpen(false);setNotice("Демонстрационная заявка сформирована.");}
-    }catch(error){setNotice(error instanceof Error?error.message:"Не удалось отправить заявку.");}
-    finally{setOrderBusy(false);}
+      const data = await response.json() as { order?: StoredOrder; error?: string };
+      if (!response.ok) throw new Error(data.error || "Не удалось сформировать заявку.");
+      if (data.order) {
+        setOrderResult(data.order);
+        setCart([]);
+        setSession((current) => current ? { ...current, cart: [], orderDraft: null } : current);
+        setCheckoutOpen(false);
+        setCartOpen(false);
+        setNotice("Заявка подготовлена и ожидает подтверждения оператора.");
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Не удалось отправить заявку.");
+    } finally {
+      setOrderBusy(false);
+    }
   }
 
-  const canPaginate=total>24;
-  const groupedBranchNames=restaurantTotals.map(([name])=>name);
-  const deliveryEstimateLabel=fulfillment==="pickup"?"Бесплатно":estimatedDelivery===0?"Бесплатно по порогу":"от "+money(estimatedDelivery);
+  const canPaginate = total > 24;
+  const deliveryLabel = fulfillment === "pickup"
+    ? "0 ₸ · самовывоз"
+    : estimatedDelivery === 0 ? "0 ₸ · порог бесплатной доставки" : "от " + money(estimatedDelivery);
+  const starters = [
+    "Хочу азиатское на двоих до 7000 ₸",
+    "Нас пятеро, хотим бешбармак",
+    "Какие рестораны сейчас работают?",
+    "Нужно неострое без догадок о составе"
+  ];
 
-  return <main>
-    <header className="site-header">
-      <a className="brand" href="#top" aria-label="MK Family — на главную">
-        <span className="brand-mark">MK</span><span><strong>MK FAMILY</strong><small>RESTAURANT COLLECTION</small></span>
-      </a>
-      <nav className="main-nav"><a href="#restaurants">Рестораны</a><a href="#menu">Меню</a><a href="#how">Как работает</a></nav>
-      <div className="header-actions">
-        <button className="button button-ghost button-small" onClick={()=>setChatOpen(true)}>AI-помощник</button>
-        <button className="cart-button" onClick={()=>setCartOpen(true)} aria-label="Открыть корзину">
-          Корзина <span>{cart.reduce((sum,line)=>sum+line.quantity,0)}</span>
-        </button>
-      </div>
-    </header>
-
-    <section className="hero-section" id="top">
-      <div className="hero-copy">
-        <div className="eyebrow"><span className="eyebrow-dot"/> ЕДИНЫЙ ГИД ПО 8 РЕСТОРАНАМ АКТОБЕ</div>
-        <h1>Ваш вкус.<br/><em>Наш маршрут.</em></h1>
-        <p className="hero-lead">Один помощник для всей коллекции MK Family. Найдём нужную кухню, подберём блюда под бюджет и подготовим заявку — без долгого поиска по разным меню.</p>
-        <div className="hero-actions">
-          <a className="button button-primary" href="#menu">Открыть меню <span>↗</span></a>
-          <button className="button button-outline" onClick={()=>setChatOpen(true)}><span className="sparkle">✳</span> Подобрать с AI</button>
+  return (
+    <main className="mk-app" id="top">
+      <header className="mk-header">
+        <a className="mk-brand" href="#top" aria-label="MK Family на главную">
+          <span className="mk-brand-symbol">mk<span>.</span></span>
+          <span className="mk-brand-copy"><strong>MK FAMILY</strong><small>AKTOBE · FOOD COLLECTIVE</small></span>
+        </a>
+        <nav className="mk-nav" aria-label="Основная навигация">
+          <a href="#restaurants" onClick={() => setActiveTab("restaurants")}>Рестораны</a>
+          <a href="#menu" onClick={() => setActiveTab("menu")}>Меню</a>
+          <a href="#process">Как заказать</a>
+        </nav>
+        <div className="mk-header-actions">
+          <button className="mk-header-ai" onClick={() => setChatOpen(true)}>AI-консьерж <span aria-hidden="true">↗</span></button>
+          <button className="mk-cart-trigger" onClick={() => setCartOpen(true)} aria-label={"Открыть корзину, позиций: " + cartCount}>
+            Корзина <b>{cartCount}</b>
+          </button>
         </div>
-        <div className="hero-footnote"><span>AKTOBE · KZ</span><span>763 ПОЗИЦИИ В КАТАЛОГЕ</span><span>RU / KZ</span></div>
-      </div>
-      <div className="hero-art" aria-label="Абстрактная графика фирменной коллекции ресторанов">
-        <div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/>
-        <div className="hero-disc"><div className="disc-inner"><span>MK</span><small>FAMILY<br/>TABLE</small></div></div>
-        <div className="floating-tag tag-top"><span>01 — 08</span> ONE COLLECTION</div>
-        <div className="floating-tag tag-bottom"><span>763</span> MENU ITEMS</div>
-        <div className="hero-art-caption">GOOD FOOD<br/>SHARED MOMENTS</div>
-        <span className="hero-star star-a">✳</span><span className="hero-star star-b">✳</span>
-      </div>
-    </section>
+      </header>
 
-    <section className="trust-strip">
-      <div><span className="trust-number">08</span><span><b>Ресторанов</b><small>одна точка входа</small></span></div>
-      <div><span className="trust-number">763</span><span><b>Позиций меню</b><small>из исходной базы</small></span></div>
-      <div><span className="trust-number">24/7</span><span><b>AI-помощник</b><small>демо-режим сервиса</small></span></div>
-      <div><span className="trust-number">RU/KZ</span><span><b>Два языка</b><small>понимает смешанные запросы</small></span></div>
-    </section>
-
-    <section className="section restaurants-section" id="restaurants">
-      <div className="section-heading">
-        <div><div className="eyebrow">THE COLLECTION</div><h2>Восемь характеров.<br/><em>Одна семья.</em></h2></div>
-        <p>От паназиатского вокa до казахской национальной кухни — выбирайте направление, а помощник подскажет, где искать.</p>
-      </div>
-      <div className="restaurant-grid">
-        {restaurants.map((restaurant,index)=><article className="restaurant-card" key={restaurant.name+"-"+index}>
-          <div className={"restaurant-art art-"+index}><span>{String(index+1).padStart(2,"0")}</span><b>{restaurant.name.split(/\s|&/)[0].slice(0,2).toUpperCase()}</b></div>
-          <div className="restaurant-card-body">
-            <div className="restaurant-card-top"><span className="restaurant-kind">{restaurant.cuisine}</span><span className="restaurant-count">{restaurant.positions} поз.</span></div>
-            <h3>{restaurant.name}</h3>
-            <p>{restaurant.branches.map((branch)=>branch.address).join(" · ")}</p>
-            <div className="restaurant-meta"><span>◷ {restaurant.branches.map((branch)=>branch.opens+"–"+branch.closes).join(" / ")}</span><button onClick={()=>{setFilter(setRestaurantFilter,restaurant.name);document.getElementById("menu")?.scrollIntoView({behavior:"smooth"});}}>Меню <span>↗</span></button></div>
+      <section className="mk-hero">
+        <div className="mk-hero-main">
+          <p className="mk-kicker"><span className="mk-live-dot"/> Рестораны MK Family · Актобе</p>
+          <h1>Хороший вечер<br/><em>начинается</em><br/>с выбора.</h1>
+          <p className="mk-hero-description">
+            Восемь кухонь, единое меню и помощник, который собирает заказ под ваши пожелания.
+            Без придуманных блюд, цен и обещаний.
+          </p>
+          <div className="mk-hero-actions">
+            <button className="mk-button-primary" onClick={() => { setChatOpen(true); setChatInput("Хочу подобрать еду под мой бюджет"); }}>
+              Подобрать заказ <span aria-hidden="true">↗</span>
+            </button>
+            <a className="mk-button-text" href="#menu">Посмотреть меню <span aria-hidden="true">↓</span></a>
           </div>
-        </article>)}
-      </div>
-    </section>
-
-    <section className="section menu-section" id="menu">
-      <div className="section-heading menu-heading">
-        <div><div className="eyebrow">THE MENU</div><h2>Найдите своё<br/><em>любимое.</em></h2></div>
-        <p>Полный каталог из исходной базы. Поиск учитывает названия, категории и заполненные описания — цены не генерируются AI.</p>
-      </div>
-      <div className="catalog-tools">
-        <label className="search-field"><span>⌕</span><input value={query} onChange={(event)=>setFilter(setQuery,event.target.value)} placeholder="Блюдо, ингредиент или кухня…"/></label>
-        <select value={restaurantFilter} onChange={(event)=>setFilter(setRestaurantFilter,event.target.value)}><option value="">Все рестораны</option>{restaurants.map((r)=><option key={r.name} value={r.name}>{r.name}</option>)}</select>
-        <select value={categoryFilter} onChange={(event)=>setFilter(setCategoryFilter,event.target.value)}><option value="">Все категории</option>{categories.map((c)=><option key={c} value={c}>{c}</option>)}</select>
-        <select value={spicyFilter} onChange={(event)=>setFilter(setSpicyFilter,event.target.value)}><option value="any">Любая острота</option><option value="not_spicy">Неострое по каталогу</option><option value="spicy">Острое по каталогу</option></select>
-        <select value={sort} onChange={(event)=>setFilter(setSort,event.target.value)}><option value="relevance">По релевантности</option><option value="price_asc">Сначала дешевле</option><option value="price_desc">Сначала дороже</option><option value="name">По названию</option></select>
-      </div>
-      <div className="price-tools">
-        <span>Цена, ₸</span><input type="number" min="0" placeholder="От" value={minPrice} onChange={(event)=>setFilter(setMinPrice,event.target.value)}/><span>—</span><input type="number" min="0" placeholder="До" value={maxPrice} onChange={(event)=>setFilter(setMaxPrice,event.target.value)}/>
-        <button onClick={()=>{setQuery("");setRestaurantFilter("");setCategoryFilter("");setSpicyFilter("any");setSort("relevance");setMinPrice("");setMaxPrice("");setPage(1);}}>Сбросить фильтры</button>
-      </div>
-      <div className="catalog-resultline"><span>{catalogLoading?"Обновляем каталог…":total.toLocaleString("ru-RU")+" позиций найдено"}</span><span>Источник меню: aktobefood.kz · обновлено 27.12.2026</span></div>
-      <div className="menu-grid">
-        {catalogLoading&&items.length===0?Array.from({length:8},(_,i)=><div className="menu-skeleton" key={i}/>):items.map((item)=><article className="menu-card" key={item.id}>
-          <div className="menu-card-top"><span className="menu-category">{item.category}</span><span className="menu-id">{item.id}</span></div>
-          <div className="menu-symbol"><span>{item.restaurant.slice(0,1)}</span><i>✳</i></div>
-          <div className="menu-card-copy"><small>{item.restaurant}</small><h3>{item.name}</h3><p>{item.description||item.composition||"Описание и полный состав в источнике не указаны."}</p></div>
-          <div className="menu-card-bottom"><div><strong>{money(item.price_kzt)}</strong>{item.portion&&<small>{item.portion}</small>}</div><button onClick={()=>addToCart(item)} aria-label={"Добавить "+item.name}>+</button></div>
-          <div className="menu-disclaimer">{item.spiciness==="острое"?"Острое по отметке каталога":item.spiciness==="неострое"?"Неострое по отметке каталога":"Острота не указана"} · требуется подтверждение кухни</div>
-        </article>)}
-      </div>
-      {!catalogLoading&&items.length===0&&<div className="empty-state"><span>⌕</span><h3>Ничего не найдено</h3><p>Попробуйте изменить запрос или убрать часть фильтров.</p></div>}
-      {canPaginate&&<div className="pagination"><button disabled={page===1} onClick={()=>setPage((value)=>Math.max(1,value-1))}>← Назад</button><span>Страница {page} из {Math.ceil(total/24)}</span><button disabled={page>=Math.ceil(total/24)} onClick={()=>setPage((value)=>value+1)}>Далее →</button></div>}
-    </section>
-
-    <section className="assistant-banner" id="how">
-      <div className="assistant-banner-symbol"><span>MK</span><i>✳</i></div>
-      <div><div className="eyebrow">YOUR TABLE, YOUR WAY</div><h2>Не знаете, что выбрать?<br/><em>Спросите помощника.</em></h2><p>Расскажите, чего хочется, на сколько человек и какой бюджет. Он проверит каталог и предложит реальные позиции с ценами.</p></div>
-      <button className="button button-light" onClick={()=>setChatOpen(true)}>Начать диалог <span>↗</span></button>
-    </section>
-
-    <nav className="mobile-dock" aria-label="Быстрая навигация">
-      <a href="#top"><span>⌂</span><small>Главная</small></a>
-      <a href="#restaurants"><span>◇</span><small>Рестораны</small></a>
-      <a href="#menu"><span>▦</span><small>Меню</small></a>
-      <button type="button" onClick={()=>setChatOpen(true)}><span>✳</span><small>AI-гид</small></button>
-      <button type="button" onClick={()=>setCartOpen(true)}><span>♧{cart.reduce((sum,line)=>sum+line.quantity,0)>0&&<i>{cart.reduce((sum,line)=>sum+line.quantity,0)}</i>}</span><small>Корзина</small></button>
-    </nav>
-
-    <footer className="site-footer">
-      <a className="brand footer-brand" href="#top"><span className="brand-mark">MK</span><span><strong>MK FAMILY</strong><small>RESTAURANT COLLECTION</small></span></a>
-      <p>Демонстрационный AI-гид по ресторанам MK Family.<br/>Не является системой приёма реальных заказов или оплаты.</p>
-      <div><a href="#restaurants">Рестораны</a><a href="#menu">Меню</a><a href="/operator">Панель оператора ↗</a></div>
-      <small className="copyright">© 2026 · QUATATHON DEMO</small>
-    </footer>
-
-    {notice&&<div className="toast" role="status"><span>{notice}</span><button onClick={()=>setNotice("")}>×</button></div>}
-
-    {chatOpen&&<div className="overlay" onMouseDown={(event)=>{if(event.target===event.currentTarget)setChatOpen(false);}}>
-      <section className="chat-panel" aria-label="AI-помощник">
-        <div className="panel-header"><div className="assistant-avatar">MK<span>✳</span></div><div><b>MK AI CONCIERGE</b><small><span className="online-dot"/> Помощник по меню · RU / KZ</small></div><button className="close-button" onClick={()=>setChatOpen(false)}>×</button></div>
-        <div className="chat-context-note">Один диалог для всех восьми ресторанов. Рекомендации сверяются с каталогом.</div>
-        <div className="chat-thread">
-          {chatMessages.map((message,index)=><div className={"chat-bubble "+message.role} key={index}><small>{message.role==="assistant"?"MK AI":"ВЫ"}</small><p>{message.text}</p></div>)}
-          {chatBusy&&<div className="chat-bubble assistant"><small>MK AI</small><p className="typing">Подбираю по каталогу <i/><i/><i/></p></div>}
-          {chatRecommendations.length>0&&<div className="chat-recommendations">{chatRecommendations.map((item)=><div key={item.id}><span>{item.restaurant} · {item.id}</span><b>{item.name}</b><strong>{money(item.price_kzt)}</strong><button onClick={()=>addToCart(item)}>Добавить в корзину +</button></div>)}</div>}
-          {upsell&&<div className="upsell-card"><div><small>ИДЕЯ К ЗАКАЗУ</small><b>{upsell.name}</b><strong>{money(upsell.price_kzt)}</strong></div><button onClick={()=>{addToCart(upsell);setUpsell(null);}}>Добавить</button><button className="text-button" onClick={declineUpsell}>Не нужно</button></div>}
+          <div className="mk-proofline">
+            <span><b>08</b> ресторанов</span>
+            <span><b>763</b> позиции в меню</span>
+            <span><b>RU / KZ</b> диалог</span>
+          </div>
         </div>
-        <div className="chat-shortcuts"><button onClick={()=>setChatInput("Хочу что-нибудь азиатское, нас двое, до 7000 ₸")}>Азиатское до 7 000 ₸</button><button onClick={()=>setChatInput("Подбери что-нибудь неострое")}>Неострое</button></div>
-        <form className="chat-compose" onSubmit={(event)=>{event.preventDefault();void sendChat();}}>
-          <input value={chatInput} onChange={(event)=>setChatInput(event.target.value)} placeholder="Что хочется сегодня?"/>
-          <button type="submit" disabled={!chatInput.trim()||chatBusy}>↑</button>
-        </form>
-        <div className="chat-footer">AI: {chatProvider==="gemini"?"Gemini подключён":"локальный разбор запроса"} · цены проверяются по базе</div>
+        <div className="mk-hero-side">
+          <div className="mk-orbit-art" aria-hidden="true">
+            <div className="mk-orbit mk-orbit-a"/><div className="mk-orbit mk-orbit-b"/>
+            <div className="mk-orbit-core"><span>MK</span><small>SHARED<br/>TABLE</small></div>
+            <div className="mk-orbit-label mk-orbit-label-a">ONE CITY<br/>EIGHT KITCHENS</div>
+            <div className="mk-orbit-label mk-orbit-label-b">FRESH<br/>CHOICES</div>
+          </div>
+          <div className="mk-hero-side-note"><span>01 / 08</span><p>Один разговор —<br/>и весь выбор рядом.</p></div>
+        </div>
       </section>
-    </div>}
 
-    {cartOpen&&<div className="overlay" onMouseDown={(event)=>{if(event.target===event.currentTarget)setCartOpen(false);}}>
-      <aside className="cart-panel">
-        <div className="panel-header"><div><small>YOUR SELECTION</small><h2>Корзина <em>({cart.length})</em></h2></div><button className="close-button" onClick={()=>setCartOpen(false)}>×</button></div>
-        {cart.length===0?<div className="empty-state"><span>＋</span><h3>Пока пусто</h3><p>Добавьте блюда из каталога или попросите AI подобрать набор.</p><button className="button button-primary" onClick={()=>{setCartOpen(false);document.getElementById("menu")?.scrollIntoView({behavior:"smooth"});}}>Перейти к меню</button></div>:
-          <><div className="cart-lines">{cart.map((line)=><div className="cart-line" key={line.item.id}><div><small>{line.item.restaurant} · {line.item.id}</small><b>{line.item.name}</b><strong>{money(line.item.price_kzt*line.quantity)}</strong></div><div className="quantity-control"><button onClick={()=>changeQuantity(line.item.id,line.quantity-1)}>−</button><span>{line.quantity}</span><button onClick={()=>changeQuantity(line.item.id,line.quantity+1)}>+</button></div></div>)}</div>
-          <div className="cart-totals"><div><span>Блюда</span><b>{money(subtotal)}</b></div><div><span>Доставка</span><b>{deliveryEstimateLabel}</b></div><div className="total-line"><span>Предварительно</span><b>{money(subtotal+estimatedDelivery)}{fulfillment==="delivery"&&estimatedDelivery>0?" +":""}</b></div><small>Точный тариф курьера подтверждает оператор. Для нескольких ресторанов порог бесплатной доставки считается отдельно.</small></div>
-          <button className="button button-primary full-button" onClick={()=>{setCartOpen(false);setCheckoutOpen(true);}}>Перейти к оформлению <span>↗</span></button></>}
-      </aside>
-    </div>}
-
-    {checkoutOpen&&<div className="overlay" onMouseDown={(event)=>{if(event.target===event.currentTarget)setCheckoutOpen(false);}}>
-      <section className="checkout-panel">
-        <div className="panel-header"><div><small>DEMO ORDER</small><h2>Подготовить <em>заявку</em></h2></div><button className="close-button" onClick={()=>setCheckoutOpen(false)}>×</button></div>
-        <div className="demo-alert">Демонстрационный режим. Не вводите реальные персональные данные. Заявка не поступает в ресторан автоматически; статус — ожидание подтверждения оператора.</div>
-        <form onSubmit={submitOrder} className="checkout-form">
-          <div className="form-label">Способ получения</div><div className="choice-row"><button type="button" className={fulfillment==="delivery"?"choice active":"choice"} onClick={()=>setFulfillment("delivery")}>Доставка</button><button type="button" className={fulfillment==="pickup"?"choice active":"choice"} onClick={()=>setFulfillment("pickup")}>Самовывоз</button></div>
-          {fulfillment==="delivery"&&<><label>Зона доставки<select value={area} onChange={(event)=>setArea(event.target.value as "city"|"suburb")}><option value="city">По городу</option><option value="suburb">Пригород (Нур-Сити, Келешек, Заречный…)</option></select></label><label>Тестовый адрес<input required value={address} onChange={(event)=>setAddress(event.target.value)} placeholder="Например: ТЕСТ, пр. Абая, 10"/></label></>}
-          {groupedBranchNames.map((name)=>{
-            const restaurant=restaurants.find((r)=>r.name===name);
-            if(!restaurant||restaurant.branches.length<2)return null;
-            return <label key={name}>Филиал — {name}<select value={branchByRestaurant[name]||restaurant.branches[0].address} onChange={(event)=>setBranchByRestaurant((current)=>({...current,[name]:event.target.value}))}>{restaurant.branches.map((branch)=><option key={branch.address} value={branch.address}>{branch.address} · {branch.opens}–{branch.closes}</option>)}</select></label>;
-          })}
-          <label>Желаемое время (минимум через 60 минут)<input type="datetime-local" required value={requestedAt} min={localDateTimeValue(new Date(Date.now()+60*60_000))} onChange={(event)=>setRequestedAt(event.target.value)}/></label>
-          <label>Способ оплаты (симуляция)<select value={payment} onChange={(event)=>setPayment(event.target.value as "cash"|"card"|"simulated")}><option value="simulated">Только демонстрация</option><option value="cash">Наличными при получении (демо)</option><option value="card">Картой при получении (демо)</option></select></label>
-          <div className="checkout-summary"><div><span>Стоимость блюд</span><b>{money(subtotal)}</b></div>{restaurantTotals.map(([name,amount])=><div key={name}><span>{name}</span><b>{money(amount)}</b></div>)}<div><span>Доставка по каждому ресторану</span><b>{deliveryEstimateLabel}</b></div><div className="total-line"><span>Предварительно</span><b>{money(subtotal+estimatedDelivery)}</b></div></div>
-          <button className="button button-primary full-button" type="submit" disabled={orderBusy||!cart.length}>{orderBusy?"Формируем заявку…":"Сформировать демо-заявку →"}</button>
-        </form>
+      <section className="mk-facts" aria-label="Параметры сервиса">
+        <div><strong>8</strong><span>отдельных ресторанов</span></div>
+        <div><strong>763</strong><span>реальные позиции меню</span></div>
+        <div><strong>60 мин</strong><span>минимум на подготовку</span></div>
+        <div><strong>7k / 15k</strong><span>пороги бесплатной доставки</span></div>
       </section>
-    </div>}
 
-    {orderResult&&<div className="overlay" onMouseDown={(event)=>{if(event.target===event.currentTarget)setOrderResult(null);}}>
-      <section className="order-success"><div className="success-mark">✓</div><div className="eyebrow">REQUEST CREATED</div><h2>Заявка <em>подготовлена.</em></h2><p className="order-number">{orderResult.id}</p><span className="status-pill">{orderResult.status}</span><div className="order-result-details"><div><span>Блюда</span><b>{money(orderResult.itemsSubtotalKzt)}</b></div><div><span>Доставка от</span><b>{orderResult.deliveryFromKzt?money(orderResult.deliveryFromKzt):"0 ₸"}</b></div><div><span>Предварительно от</span><b>{money(orderResult.preliminaryTotalFromKzt)}</b></div></div><p>{orderResult.note}</p><button className="button button-primary full-button" onClick={()=>setOrderResult(null)}>Понятно</button></section>
-    </div>}
-  </main>;
+      <section className="mk-concierge" aria-labelledby="mk-concierge-title">
+        <div className="mk-concierge-intro">
+          <p className="mk-kicker">Начните с желания</p>
+          <h2 id="mk-concierge-title">Что сегодня<br/><em>по вкусу?</em></h2>
+          <p>Не нужно знать названия блюд. Напишите обычной фразой: кухня, бюджет, число гостей или ограничение.</p>
+          <div className="mk-concierge-tags">
+            <span>Опора на каталог</span><span>Цены по ID</span><span>Безопасный подбор</span>
+          </div>
+        </div>
+        <div className="mk-concierge-launch">
+          <div className="mk-launch-top">
+            <span className="mk-launch-brand">mk<span>.</span> concierge</span>
+            <span className="mk-status"><i/> готов к диалогу</span>
+          </div>
+          <button className="mk-launch-message" onClick={() => setChatOpen(true)}>
+            <span>Спросите, что заказать…</span><b aria-hidden="true">↗</b>
+          </button>
+          <div className="mk-suggestions">
+            {starters.map((starter) => (
+              <button key={starter} onClick={() => { setChatOpen(true); void sendChat(starter); }}>{starter}</button>
+            ))}
+          </div>
+          <p className="mk-launch-foot">Gemini 3.8 Flash · каталог проверяет каждую позицию и сумму</p>
+        </div>
+      </section>
+
+      <section className="mk-section mk-restaurant-section" id="restaurants">
+        <div className="mk-section-head">
+          <div><p className="mk-kicker">Выберите направление</p><h2>Восемь кухонь.<br/><em>Своя атмосфера.</em></h2></div>
+          <p>Если знаете любимое место — откройте его меню. Если ещё выбираете, консьерж сравнит подходящие варианты.</p>
+        </div>
+        <div className="mk-restaurant-grid">
+          {restaurants.map((restaurant, index) => (
+            <article className={"mk-restaurant mk-restaurant-" + (index % 4)} key={restaurant.name}>
+              <div className="mk-restaurant-index">{String(index + 1).padStart(2, "0")}</div>
+              <div className="mk-restaurant-monogram" aria-hidden="true">{restaurant.name.split(/[\s&]/)[0].slice(0, 2).toUpperCase()}</div>
+              <div className="mk-restaurant-details">
+                <span className="mk-restaurant-cuisine">{restaurant.cuisine}</span>
+                <h3>{restaurant.name}</h3>
+                <p>{restaurant.positions} позиций в каталоге</p>
+                <div className="mk-restaurant-hours">
+                  {restaurant.branches.map((branch) => <span key={branch.address}>{branch.opens}–{branch.closes}</span>)}
+                </div>
+                <button onClick={() => { setFilter(setRestaurantFilter, restaurant.name); document.getElementById("menu")?.scrollIntoView({ behavior: "smooth" }); }}>
+                  Открыть меню <span aria-hidden="true">↗</span>
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="mk-section mk-menu-section" id="menu">
+        <div className="mk-section-head mk-menu-head">
+          <div><p className="mk-kicker">Каталог · источник данных 27.12.2026</p><h2>Меню, которому<br/><em>можно доверять.</em></h2></div>
+          <p>Названия, цены и доступные описания загружаются из исходной базы. Если состава или данных нет, интерфейс не заполняет пробелы догадками.</p>
+        </div>
+        <div className="mk-filter-panel">
+          <label className="mk-search"><span aria-hidden="true">⌕</span><span className="sr-only">Поиск по меню</span><input value={query} onChange={(event) => setFilter(setQuery, event.target.value)} placeholder="Название, ингредиент или кухня"/></label>
+          <label><span className="sr-only">Ресторан</span><select value={restaurantFilter} onChange={(event) => setFilter(setRestaurantFilter, event.target.value)}><option value="">Все рестораны</option>{restaurants.map((restaurant) => <option key={restaurant.name} value={restaurant.name}>{restaurant.name}</option>)}</select></label>
+          <label><span className="sr-only">Категория</span><select value={categoryFilter} onChange={(event) => setFilter(setCategoryFilter, event.target.value)}><option value="">Все категории</option>{categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
+          <label><span className="sr-only">Острота</span><select value={spicyFilter} onChange={(event) => setFilter(setSpicyFilter, event.target.value)}><option value="any">Любая острота</option><option value="not_spicy">Неострое по каталогу</option><option value="spicy">Острое по каталогу</option></select></label>
+          <label><span className="sr-only">Сортировка</span><select value={sort} onChange={(event) => setFilter(setSort, event.target.value)}><option value="relevance">По совпадению</option><option value="price_asc">Сначала дешевле</option><option value="price_desc">Сначала дороже</option><option value="name">По названию</option></select></label>
+        </div>
+        <div className="mk-price-filter">
+          <span>Цена, ₸</span>
+          <input type="number" min="0" placeholder="От" value={minPrice} onChange={(event) => setFilter(setMinPrice, event.target.value)} aria-label="Минимальная цена"/>
+          <span className="mk-filter-dash">—</span>
+          <input type="number" min="0" placeholder="До" value={maxPrice} onChange={(event) => setFilter(setMaxPrice, event.target.value)} aria-label="Максимальная цена"/>
+          <button onClick={() => { setQuery(""); setRestaurantFilter(""); setCategoryFilter(""); setSpicyFilter("any"); setSort("relevance"); setMinPrice(""); setMaxPrice(""); setPage(1); }}>Сбросить</button>
+          <small aria-live="polite">{catalogLoading ? "Обновляем…" : total.toLocaleString("ru-RU") + " позиций"}</small>
+        </div>
+        <div className="mk-menu-grid">
+          {catalogLoading && items.length === 0
+            ? Array.from({ length: 8 }, (_, index) => <div className="mk-menu-skeleton" key={index}/>)
+            : items.map((item, index) => (
+              <article className="mk-menu-item" key={item.id}>
+                <div className={"mk-menu-art mk-menu-art-" + (index % 4)} aria-hidden="true"><span>{String(index + 1).padStart(2, "0")}</span><b>{item.restaurant.slice(0, 1)}</b></div>
+                <div className="mk-menu-item-content">
+                  <div className="mk-menu-meta"><span>{item.restaurant}</span><span>{item.id}</span></div>
+                  <h3>{item.name}</h3>
+                  <p>{item.description || item.composition || "Состав и описание в источнике не указаны."}</p>
+                  <div className="mk-menu-item-bottom">
+                    <div><strong>{money(item.price_kzt)}</strong>{item.portion && <small>{item.portion}</small>}</div>
+                    <button onClick={() => addToCart(item)} aria-label={"Добавить " + item.name + " в корзину"}>+</button>
+                  </div>
+                  <small className="mk-spice-note">{item.spiciness === "острое" ? "Острое по отметке каталога" : item.spiciness === "неострое" ? "Неострое по отметке каталога" : "Острота не указана"} · проверьте у кухни</small>
+                </div>
+              </article>
+            ))}
+        </div>
+        {!catalogLoading && items.length === 0 && <div className="mk-empty"><h3>Ничего не найдено</h3><p>Измените поисковую фразу или снимите один из фильтров.</p></div>}
+        {canPaginate && <div className="mk-pagination"><button disabled={page === 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>← Назад</button><span>{page} / {Math.ceil(total / 24)}</span><button disabled={page >= Math.ceil(total / 24)} onClick={() => setPage((value) => value + 1)}>Вперёд →</button></div>}
+      </section>
+
+      <section className="mk-order-process" id="process">
+        <div><p className="mk-kicker">От запроса до оператора</p><h2>Ничего важного<br/><em>не теряется.</em></h2></div>
+        <ol>
+          <li><b>01</b><div><strong>Подбор</strong><span>Кухня, гости, бюджет и реальные блюда.</span></div></li>
+          <li><b>02</b><div><strong>Получение</strong><span>Доставка, зона, адрес или самовывоз.</span></div></li>
+          <li><b>03</b><div><strong>Время и оплата</strong><span>Минимум 60 минут, доступность филиала, способ оплаты.</span></div></li>
+          <li><b>04</b><div><strong>Подтверждение</strong><span>Сумма повторно проверяется и заявка ждёт оператора.</span></div></li>
+        </ol>
+      </section>
+
+      <footer className="mk-footer">
+        <a className="mk-brand mk-footer-brand" href="#top"><span className="mk-brand-symbol">mk<span>.</span></span><span className="mk-brand-copy"><strong>MK FAMILY</strong><small>AKTOBE · FOOD COLLECTIVE</small></span></a>
+        <p>Демонстрационный сервис. Оплата не выполняется, наличие и итоговый тариф подтверждает оператор.</p>
+        <a href="/operator">Панель оператора ↗</a>
+      </footer>
+
+      <nav className="mk-mobile-nav" aria-label="Быстрая навигация">
+        <a href="#top" aria-current={activeTab === "home" ? "page" : undefined} onClick={() => setActiveTab("home")}><span>⌂</span>Главная</a>
+        <a href="#restaurants" aria-current={activeTab === "restaurants" ? "page" : undefined} onClick={() => setActiveTab("restaurants")}><span>▦</span>Рестораны</a>
+        <a href="#menu" aria-current={activeTab === "menu" ? "page" : undefined} onClick={() => setActiveTab("menu")}><span>≋</span>Меню</a>
+        <button onClick={() => setChatOpen(true)}><span>✳</span>AI</button>
+        <button onClick={() => setCartOpen(true)}><span>＋</span>Корзина{cartCount > 0 ? " (" + cartCount + ")" : ""}</button>
+      </nav>
+
+      {notice && <div className="mk-toast" role="status" aria-live="polite"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Закрыть уведомление">×</button></div>}
+
+      {chatOpen && (
+        <div className="mk-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setChatOpen(false); }}>
+          <section className="mk-chat-panel" role="dialog" aria-modal="true" aria-labelledby="mk-chat-title">
+            <header className="mk-chat-header">
+              <div><span className="mk-chat-mark">mk<span>.</span></span><div><h2 id="mk-chat-title">AI-консьерж</h2><p><i/> помощь по меню · RU / KZ</p></div></div>
+              <button onClick={() => setChatOpen(false)} aria-label="Закрыть чат">×</button>
+            </header>
+            <div className="mk-chat-guard">Ответы строятся по базе из 763 позиций. Полный состав блюд и аллергены в источнике не всегда указаны.</div>
+            {activeOrderStage && (
+              <div className="mk-order-progress" aria-label="Этап оформления">
+                {["select_items", "fulfillment", "area", "address", "time", "payment", "confirmation"].map((stage, index) => {
+                  const labels = ["Блюда", "Получение", "Зона", "Адрес", "Время", "Оплата", "Финал"];
+                  const active = stage === activeOrderStage;
+                  const passed = ["fulfillment", "branch", "area", "address", "time", "time_confirmation", "payment", "confirmation"].indexOf(activeOrderStage) >= index + 1;
+                  return <span key={stage} className={active ? "active" : passed ? "passed" : ""}>{labels[index]}</span>;
+                })}
+              </div>
+            )}
+            <div className="mk-chat-thread" aria-live="polite" aria-relevant="additions">
+              {chatMessages.map((message, index) => (
+                <div className={"mk-chat-message " + message.role} key={index}>
+                  <small>{message.role === "assistant" ? "MK CONCIERGE" : "ВЫ"}</small>
+                  <p>{message.text}</p>
+                </div>
+              ))}
+              {chatBusy && <div className="mk-chat-message assistant"><small>MK CONCIERGE</small><p className="mk-typing">Проверяю меню и условия <i/><i/><i/></p></div>}
+              {chatRecommendations.length > 0 && (
+                <div className="mk-chat-products">
+                  {chatRecommendations.map((item, index) => (
+                    <article key={item.id}>
+                      <span>{String(index + 1).padStart(2, "0")} · {item.restaurant} · {item.id}</span>
+                      <strong>{item.name}</strong>
+                      <b>{money(item.price_kzt)}</b>
+                      <button onClick={() => addToCart(item)}>Добавить в корзину</button>
+                    </article>
+                  ))}
+                </div>
+              )}
+              {upsell && (
+                <div className="mk-upsell">
+                  <div><span>ОДНО ДОПОЛНЕНИЕ · {upsell.restaurant}</span><strong>{upsell.name}</strong><b>{money(upsell.price_kzt)}</b></div>
+                  <button onClick={acceptUpsell}>Добавить</button>
+                  <button className="mk-upsell-no" onClick={() => void declineUpsell()}>Не нужно</button>
+                </div>
+              )}
+              {chatRecommendations.length > 0 && !session?.orderDraft && (
+                <button className="mk-chat-order-cta" onClick={() => void sendChat("Оформить заказ")}>Перейти к оформлению →</button>
+              )}
+            </div>
+            <div className="mk-chat-shortcuts">
+              <button onClick={() => setChatInput("Хочу что-нибудь азиатское, нас двое, до 7000 ₸")}>Азиатское · 7 000 ₸</button>
+              <button onClick={() => setChatInput("Подбери неострое")}>Неострое</button>
+              <button onClick={() => setChatInput("Какие рестораны есть?")}>Рестораны</button>
+            </div>
+            <form className="mk-chat-compose" onSubmit={(event) => { event.preventDefault(); void sendChat(); }}>
+              <label className="sr-only" htmlFor="mk-chat-input">Сообщение консьержу</label>
+              <input id="mk-chat-input" value={chatInput} onChange={(event) => setChatInput(event.target.value)} placeholder="Напишите, что хочется…" autoComplete="off"/>
+              <button type="submit" disabled={!chatInput.trim() || chatBusy} aria-label="Отправить сообщение">↑</button>
+            </form>
+            <div className="mk-chat-footer">AI: {chatProvider === "gemini" ? "Gemini 3.8 Flash" : "локальный резерв"} · цены и суммы проверяет код</div>
+          </section>
+        </div>
+      )}
+
+      {cartOpen && (
+        <div className="mk-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setCartOpen(false); }}>
+          <aside className="mk-side-panel" role="dialog" aria-modal="true" aria-labelledby="mk-cart-title">
+            <header className="mk-panel-header"><div><p className="mk-kicker">Ваш выбор</p><h2 id="mk-cart-title">Корзина <em>{cartCount}</em></h2></div><button onClick={() => setCartOpen(false)} aria-label="Закрыть корзину">×</button></header>
+            {!cart.length ? (
+              <div className="mk-empty"><h3>Пока ничего нет</h3><p>Добавьте позицию из меню или попросите AI-консьержа собрать набор.</p><button className="mk-button-primary" onClick={() => { setCartOpen(false); document.getElementById("menu")?.scrollIntoView({ behavior: "smooth" }); }}>Открыть меню</button></div>
+            ) : (
+              <>
+                <div className="mk-cart-lines">
+                  {cart.map((line) => (
+                    <div className="mk-cart-line" key={line.item.id}>
+                      <div><small>{line.item.restaurant} · {line.item.id}</small><strong>{line.item.name}</strong><b>{money(line.item.price_kzt * line.quantity)}</b></div>
+                      <div className="mk-quantity"><button onClick={() => changeQuantity(line.item.id, line.quantity - 1)} aria-label={"Уменьшить " + line.item.name}>−</button><span>{line.quantity}</span><button onClick={() => changeQuantity(line.item.id, line.quantity + 1)} aria-label={"Увеличить " + line.item.name}>+</button></div>
+                    </div>
+                  ))}
+                </div>
+                <div className="mk-cart-summary">
+                  <div><span>Блюда</span><b>{money(subtotal)}</b></div>
+                  <div><span>Доставка (предварительно)</span><b>{fulfillment === "pickup" ? "0 ₸" : estimatedDelivery ? "от " + money(estimatedDelivery) : "0 ₸"}</b></div>
+                  <div className="grand"><span>Итого, предварительно</span><b>{money(subtotal + estimatedDelivery)}{estimatedDelivery ? " +" : ""}</b></div>
+                  <small>Порог бесплатной доставки рассчитывается отдельно по каждой ресторанной части корзины. Точный тариф подтверждает оператор.</small>
+                </div>
+                <div className="mk-cart-actions">
+                  <button className="mk-button-primary" onClick={() => { setCartOpen(false); setChatOpen(true); void sendChat("Оформить заказ"); }}>Оформить в чате <span aria-hidden="true">↗</span></button>
+                  <button className="mk-button-secondary" onClick={() => { setCartOpen(false); setCheckoutOpen(true); }}>Быстрая демо-заявка</button>
+                </div>
+              </>
+            )}
+          </aside>
+        </div>
+      )}
+
+      {checkoutOpen && (
+        <div className="mk-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setCheckoutOpen(false); }}>
+          <section className="mk-checkout-panel" role="dialog" aria-modal="true" aria-labelledby="mk-checkout-title">
+            <header className="mk-panel-header"><div><p className="mk-kicker">Быстрое оформление</p><h2 id="mk-checkout-title">Детали <em>заявки</em></h2></div><button onClick={() => setCheckoutOpen(false)} aria-label="Закрыть оформление">×</button></header>
+            <p className="mk-demo-note">Демо-режим: реальные платежи не выполняются, заказ не поступает в ресторан автоматически.</p>
+            <form className="mk-checkout-form" onSubmit={submitOrder}>
+              <fieldset><legend>Способ получения</legend><div className="mk-choice-row">
+                <button type="button" className={fulfillment === "delivery" ? "selected" : ""} onClick={() => setFulfillment("delivery")}>Доставка</button>
+                <button type="button" className={fulfillment === "pickup" ? "selected" : ""} onClick={() => setFulfillment("pickup")}>Самовывоз</button>
+              </div></fieldset>
+              {fulfillment === "delivery" && <>
+                <label>Зона доставки<select value={area} onChange={(event) => setArea(event.target.value as "city" | "suburb")}><option value="city">По городу · бесплатно от 7 000 ₸</option><option value="suburb">Пригород · бесплатно от 15 000 ₸</option></select></label>
+                {area === "suburb" && <label>Пригородная зона<select value={suburbName} onChange={(event) => setSuburbName(event.target.value)}>{suburbOptions.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>}
+                <label>Адрес<input required value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Улица и номер дома"/></label>
+              </>}
+              {restaurantTotals.map(([name]) => {
+                const restaurant = restaurants.find((entry) => entry.name === name);
+                if (!restaurant || restaurant.branches.length < 2) return null;
+                return <label key={name}>Филиал · {name}<select value={branchByRestaurant[name] || restaurant.branches[0].address} onChange={(event) => setBranchByRestaurant((current) => ({ ...current, [name]: event.target.value }))}>{restaurant.branches.map((branch) => <option key={branch.address} value={branch.address}>{branch.address} · {branch.opens}–{branch.closes}</option>)}</select></label>;
+              })}
+              <label>Желаемое время · минимум через 60 минут<input type="datetime-local" required min={localDateTimeValue(new Date(Date.now() + 60 * 60_000))} value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)}/></label>
+              <label>Оплата · демонстрация<select value={payment} onChange={(event) => setPayment(event.target.value as "cash" | "card" | "simulated")}><option value="simulated">Без оплаты · демонстрация</option><option value="cash">Наличными при получении</option><option value="card">Картой при получении</option></select></label>
+              <div className="mk-checkout-totals"><div><span>Блюда</span><b>{money(subtotal)}</b></div>{restaurantTotals.map(([name, amount]) => <div key={name}><span>{name}</span><b>{money(amount)}</b></div>)}<div><span>Доставка</span><b>{deliveryLabel}</b></div><div className="grand"><span>Предварительно</span><b>{money(subtotal + estimatedDelivery)}{estimatedDelivery ? " +" : ""}</b></div></div>
+              <button className="mk-button-primary mk-submit" type="submit" disabled={orderBusy || !cart.length}>{orderBusy ? "Проверяем заказ…" : "Сформировать демо-заявку"}</button>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {orderResult && (
+        <div className="mk-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setOrderResult(null); }}>
+          <section className="mk-order-success" role="dialog" aria-modal="true" aria-labelledby="mk-order-success-title">
+            <div className="mk-success-icon">✓</div><p className="mk-kicker">Заявка создана</p><h2 id="mk-order-success-title">Передано<br/><em>оператору.</em></h2>
+            <strong className="mk-order-number">{orderResult.id}</strong><span className="mk-order-status">{orderResult.status}</span>
+            <div className="mk-checkout-totals"><div><span>Блюда</span><b>{money(orderResult.itemsSubtotalKzt)}</b></div><div><span>Доставка от</span><b>{money(orderResult.deliveryFromKzt)}</b></div><div className="grand"><span>Предварительно от</span><b>{money(orderResult.preliminaryTotalFromKzt)}</b></div></div>
+            <p>{orderResult.note}</p><button className="mk-button-primary" onClick={() => setOrderResult(null)}>Готово</button>
+          </section>
+        </div>
+      )}
+    </main>
+  );
 }
