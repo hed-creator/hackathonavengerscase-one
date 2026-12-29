@@ -44,7 +44,7 @@ function detectPeopleCount(text: string): number | null {
 }
 
 function detectBudget(text: string): number | null {
-  const matches = text.matchAll(/(\d[\d\s.,]{0,10})\s*(тыс(?:яч)?|k)?\s*(₸|тг|тенге|теңге|kzt)?/gi);
+  const matches = text.matchAll(/(\d[\d\s.,]{0,10})\s*(тыс(?:яч)?|k)?\s*(₸|тг|тенге|теңге|tenge|tenges|kzt)?/gi);
   for (const match of matches) {
     const before = text.slice(Math.max(0, (match.index ?? 0) - 32), match.index ?? 0).toLowerCase();
     const unit = (match[2] ?? "").toLowerCase();
