@@ -10,3 +10,9 @@ coverage
 *.log
 .vercel
 .tsbuildinfo
+
+# Local secrets and credentials
+*.pem
+*.key
+credentials*.json
+secrets*.json

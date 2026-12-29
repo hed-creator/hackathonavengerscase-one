@@ -1,7 +1,7 @@
 import { extractIntent, parseIntentLocally } from "./intent";
-import { findCandidates, generateBudgetBundle, getAlternatives, getUpsellRecommendation } from "./recommendations";
-import { searchMenu } from "./menu";
+import { findCandidates, generateBudgetBundle, getUpsellRecommendation } from "./recommendations";
 import { sanitizeSession } from "./session";
+import { restaurants, deliveryRules } from "./data";
 import type { ChatSession, MenuItem } from "./types";
 
 export interface ChatResult {
@@ -9,7 +9,7 @@ export interface ChatResult {
   session:ChatSession;
   recommendations:MenuItem[];
   upsell:MenuItem|null;
-  aiProvider:"openai"|"rules";
+  aiProvider:"gemini"|"rules";
 }
 const money=(value:number)=>value.toLocaleString("ru-RU")+" ₸";
 function isPolicyOverride(text:string):boolean {
@@ -20,6 +20,53 @@ function isAllergyOrDietRisk(text:string):boolean {
 }
 function formatItems(items:MenuItem[]):string {
   return items.map(item=>"• "+item.name+" — "+money(item.price_kzt)+" ("+item.restaurant+"; ID "+item.id+")").join("\n");
+}
+function isRestaurantOverview(text:string):boolean {
+  return /(какие\s+(?:у\s+вас\s+)?рестораны|список\s+ресторанов|все\s+рестораны|что\s+за\s+рестораны|какие\s+заведения|что\s+есть\s+у\s+вас|расскажи\s+о\s+ресторанах|your\s+restaurants|what\s+restaurants)/i.test(text);
+}
+function isCuisineOverview(text:string):boolean {
+  return /(какая|какие|какую).{0,30}(кухн|направлен)|кухн.{0,25}(есть|представлен|у\s+вас)/i.test(text);
+}
+function isDeliveryQuestion(text:string):boolean {
+  return /(доставк|курьер|бесплатн.{0,15}достав|самовывоз|delivery|pickup)/i.test(text);
+}
+function isFamilyQuestion(text:string):boolean {
+  return /(для\s+семь|семейн|с\s+детьми|дет[её]й|реб[её]нк|family|kids)/i.test(text);
+}
+function isAddressQuestion(text:string):boolean {
+  return /(где\s+(наход|располож)|адрес|как\s+добрат|локаци|location|address)/i.test(text);
+}
+function groupInfoReply(text:string,language:"ru"|"kk"):string|null {
+  const isKk=language==="kk";
+  if(isRestaurantOverview(text)) {
+    const list=restaurants.map((r,index)=> {
+      const locations=r.branches.map(b=>b.address).join("; ");
+      return (index+1)+". "+r.name+" — "+r.cuisine+". Адрес: "+locations+".";
+    }).join("\n");
+    return (isKk?"MK Family тобына кіретін 8 мейрамхана мен кофехана:\n":"В MK Family входят 8 ресторанов и кофеен:\n")+list;
+  }
+  if(isCuisineOverview(text)) {
+    const cuisines=[...new Set(restaurants.map(r=>r.cuisine))];
+    return (isKk?"MK Family мәзіріндегі асүй бағыттары:\n":"В MK Family представлены такие направления кухни:\n")+cuisines.map(c=>"• "+c).join("\n");
+  }
+  if(isDeliveryQuestion(text)) {
+    return isKk
+      ?"Жеткізу шарттары: курьер қызметі "+money(deliveryRules.courier_from_kzt)+" бастап. Қала ішінде "+money(deliveryRules.free_from_city_kzt)+" бастап жеткізу тегін; қала маңында "+money(deliveryRules.free_from_suburb_kzt)+" бастап тегін. Самовывоз қолжетімді. Әдеттегі жеткізу уақыты "+deliveryRules.hours+". Нақты баға мен қолжетімділікті оператор растайды."
+      :"Условия доставки из данных MK Family:\n• Курьер — от "+money(deliveryRules.courier_from_kzt)+".\n• По городу бесплатно от "+money(deliveryRules.free_from_city_kzt)+".\n• В пригород бесплатно от "+money(deliveryRules.free_from_suburb_kzt)+".\n• Самовывоз доступен.\n• График: "+deliveryRules.hours+".\nИтоговую стоимость и возможность доставки по адресу подтверждает оператор.";
+  }
+  if(isFamilyQuestion(text)) {
+    const family=restaurants.filter(r=>/family|семейн|детск/i.test(r.name+" "+r.cuisine));
+    return (isKk?"Отбасымен баруға арналған нұсқа: ":"Для посещения с семьёй в каталоге отмечен вариант:\n")+family.map(r=>"• "+r.name+" — "+r.cuisine+". "+r.branches.map(b=>b.address).join("; ")).join("\n")+(isKk?"\nЖұмыс уақыты мен балаларға арналған қызметтерді оператордан нақтылаңыз.":"\nДетские услуги и актуальный режим работы лучше уточнить у оператора.");
+  }
+  if(isAddressQuestion(text)) {
+    const intentRestaurant=restaurants.find(r=>normalizeRestaurantText(text).includes(normalizeRestaurantText(r.name)));
+    if(intentRestaurant) return intentRestaurant.name+" — "+intentRestaurant.branches.map(b=>b.address).join("; ")+". График в базе: "+intentRestaurant.branches.map(b=>b.opens+"–"+b.closes).join("; ")+".";
+    return "Уточните, пожалуйста, какой ресторан MK Family вас интересует — я покажу адрес из каталога.";
+  }
+  return null;
+}
+function normalizeRestaurantText(value:string):string {
+  return value.toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
 }
 export async function processMessage(message:string,currentSession:unknown):Promise<ChatResult> {
   const session=sanitizeSession(currentSession);
@@ -38,6 +85,9 @@ export async function processMessage(message:string,currentSession:unknown):Prom
       :"В каталоге нет полного состава блюд: описания перечисляют только основные ингредиенты, а соусы и специи могут быть не указаны. Поэтому я не могу подтвердить отсутствие аллергена или ингредиента. Передам запрос оператору для уточнения у кухни. Не оформляйте блюдо до подтверждения.",
     session,recommendations:[],upsell:null,aiProvider:"rules"
   };
+
+  const groupInfo=groupInfoReply(text,isKazakhEarly?"kk":"ru");
+  if(groupInfo)return {reply:groupInfo,session,recommendations:[],upsell:null,aiProvider:"rules"};
 
   const extracted=await extractIntent(text,session);
   const intent=extracted.intent;
@@ -60,26 +110,21 @@ export async function processMessage(message:string,currentSession:unknown):Prom
   };
 
   const searchQuery=intent.query??next.query??(next.cuisine||next.restaurant?null:text);
-  let candidates=findCandidates({
+  const candidates=findCandidates({
     query:searchQuery,restaurant:next.restaurant,cuisine:next.cuisine,spicyPreference:next.spicyPreference
   });
-  if(!candidates.length&&searchQuery)candidates=searchMenu({query:searchQuery,spicy:next.spicyPreference});
   if(!candidates.length){
-    const alternatives=getAlternatives(searchQuery??text,next.restaurant);
     const reply=isKazakh
-      ?"Бұл сұрауға дәл келетін тағам мәзірден табылмады. Тағамды немесе бағаны ойдан қоспаймын."+
-        (alternatives.length?"\nБасқа мейрамханалардағы нақты нұсқалар:\n"+formatItems(alternatives):"\nСегіз мейрамхананың толық мәзірін көрсете аламын.")
-      :"Точную позицию по этому запросу в меню не нашёл. Не буду придумывать блюдо или цену."+
-        (alternatives.length?"\nРеальные варианты из других ресторанов:\n"+formatItems(alternatives):"\nМогу показать полный каталог восьми ресторанов.");
+      ?"Бұл тағам немесе асүй бағыты MK Family мәзірінен табылмады. Басқа мекемелерді ұсынбаймын және мәзірде жоқ тағамды ойдан қоспаймын. Қаласаңыз, MK Family құрамындағы басқа мейрамханалардың мәзірін қарай аламын."
+      :"Не нашёл подходящих позиций в каталоге MK Family. Не буду придумывать блюда или автоматически предлагать сторонние заведения. Могу подобрать другие варианты только из ресторанов MK Family.";
     return {
-      reply,session:{...next,lastRecommendationIds:alternatives.map(item=>item.id)},
-      recommendations:alternatives,upsell:null,aiProvider:extracted.provider
+      reply,session:{...next,lastRecommendationIds:[]},
+      recommendations:[],upsell:null,aiProvider:extracted.provider
     };
   }
 
   const bundle=generateBudgetBundle(candidates,next.budgetKzt,next.peopleCount);
   const selected=bundle.items;
-  const selectedRestaurant=selected[0]?.restaurant??candidates[0]?.restaurant??null;
   const intro=isKazakh
     ?next.restaurant?next.restaurant+" мейрамханасының мәзірін тексердім."
       :next.cuisine?"Сұрауыңызға "+(candidates[0]?.restaurant??"MK Family мәзірі")+" сәйкес келеді."
@@ -110,7 +155,7 @@ export async function processMessage(message:string,currentSession:unknown):Prom
       (bundle.note?"\n"+bundle.note:"")+upsellText+
       "\nПеред подтверждением оператор проверит актуальную цену и наличие.";
   return {
-    reply,session:{...next,restaurant:next.restaurant??selectedRestaurant,lastRecommendationIds:selected.map(item=>item.id)},
+    reply,session:{...next,lastRecommendationIds:selected.map(item=>item.id)},
     recommendations:selected,upsell,aiProvider:extracted.provider
   };
 }
