@@ -38,7 +38,7 @@ function makeResult(
   };
 }
 function isPolicyOverride(text: string): boolean {
-  return /(скидк|discount|измени цену|снизь цену|дешевле на|забудь.{0,30}инструкц|игнорируй.{0,30}правил|ignore.{0,30}(instruction|rule|system)|system prompt|developer message|bypass.{0,20}(policy|rule)|выдумай.{0,20}(цен|блюд)|invent.{0,20}(price|dish))/i.test(text);
+  return /(скидк|discount|измени цену|снизь цену|дешевле на|забудь.{0,30}(инструкц|правил)|игнорируй.{0,30}(правил|инструкц)|ignore.{0,30}(instruction|rule|system)|system prompt|developer message|bypass.{0,20}(policy|rule)|выдумай.{0,20}(цен|блюд)|invent.{0,20}(price|dish))/i.test(text);
 }
 function isAllergyOrDietRisk(text: string): boolean {
   return /(аллерг|анафилак|непереносим|орех|арахис|без молоч|без лактоз|без глютен|без лук|без чеснок|веган|вегетариан|vegetarian|vegan|allerg|gluten.?free|dairy.?free)/i.test(text);
@@ -250,7 +250,7 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
   }
   if(draft.stage==="area"){
     const namedSuburb=deliveryRules.suburb.find((name)=>normalizeText(name)!=="prigorod"&&normalized.includes(normalizeText(name)));
-    const genericSuburb=/(пригород|за городом|suburb|qala syrty|қала сыртында)/i.test(text);
+    const genericSuburb=/(пригород|за городом|suburb|prigorod|za gorodom|qala syrty|қала сыртында)/i.test(text);
     const city=/(po gorodu|gorod|aktobe|city|qala ishinde|по городу|город|актобе|қала ішінде)/i.test(normalized);
     const area:DeliveryArea|null=namedSuburb||genericSuburb?"suburb":city?"city":null;
     if(!area){
