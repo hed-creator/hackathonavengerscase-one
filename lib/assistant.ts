@@ -20,7 +20,7 @@ function isAllergyOrDietRisk(text:string):boolean {
   return /(аллерг|анафилак|орех|без молоч|без лактоз|без глютен|без лук|веган|vegetarian|vegan)/i.test(text);
 }
 function formatItems(items:MenuItem[]):string {
-  return items.map(item=>"• "+item.name+" — "+money(item.price_kzt)+" ("+item.restaurant+"; ID "+item.id+")").join("\\n");
+  return items.map(item=>"• "+item.name+" — "+money(item.price_kzt)+" ("+item.restaurant+"; ID "+item.id+")").join("\n");
 }
 function isRestaurantOverview(text:string):boolean {
   return /(какие\s+(?:у\s+вас\s+)?рестораны|список\s+ресторанов|все\s+рестораны|что\s+за\s+рестораны|какие\s+заведения|что\s+есть\s+у\s+вас|расскажи\s+о\s+ресторанах|your\s+restaurants|what\s+restaurants)/i.test(text);
@@ -43,21 +43,21 @@ function groupInfoReply(text:string,language:"ru"|"kk"):string|null {
     const list=restaurants.map((r,index)=> {
       const locations=r.branches.map(b=>b.address).join("; ");
       return (index+1)+". "+r.name+" — "+r.cuisine+". Адрес: "+locations+".";
-    }).join("\\n");
-    return (isKk?"MK Family тобына кіретін 8 мейрамхана мен кофехана:\\n":"В MK Family входят 8 ресторанов и кофеен:\\n")+list;
+    }).join("\n");
+    return (isKk?"MK Family тобына кіретін 8 мейрамхана мен кофехана:\n":"В MK Family входят 8 ресторанов и кофеен:\n")+list;
   }
   if(isCuisineOverview(text)) {
     const cuisines=[...new Set(restaurants.map(r=>r.cuisine))];
-    return (isKk?"MK Family мәзіріндегі асүй бағыттары:\\n":"В MK Family представлены такие направления кухни:\\n")+cuisines.map(c=>"• "+c).join("\\n");
+    return (isKk?"MK Family мәзіріндегі асүй бағыттары:\n":"В MK Family представлены такие направления кухни:\n")+cuisines.map(c=>"• "+c).join("\n");
   }
   if(isDeliveryQuestion(text)) {
     return isKk
       ?"Жеткізу шарттары: курьер қызметі "+money(deliveryRules.courier_from_kzt)+" бастап. Қала ішінде "+money(deliveryRules.free_from_city_kzt)+" бастап жеткізу тегін; қала маңында "+money(deliveryRules.free_from_suburb_kzt)+" бастап тегін. Самовывоз қолжетімді. Әдеттегі жеткізу уақыты "+deliveryRules.hours+". Нақты баға мен қолжетімділікті оператор растайды."
-      :"Условия доставки из данных MK Family:\\n• Курьер — от "+money(deliveryRules.courier_from_kzt)+".\\n• По городу бесплатно от "+money(deliveryRules.free_from_city_kzt)+".\\n• В пригород бесплатно от "+money(deliveryRules.free_from_suburb_kzt)+".\\n• Самовывоз доступен.\\n• График: "+deliveryRules.hours+".\\nИтоговую стоимость и возможность доставки по адресу подтверждает оператор.";
+      :"Условия доставки из данных MK Family:\n• Курьер — от "+money(deliveryRules.courier_from_kzt)+".\n• По городу бесплатно от "+money(deliveryRules.free_from_city_kzt)+".\n• В пригород бесплатно от "+money(deliveryRules.free_from_suburb_kzt)+".\n• Самовывоз доступен.\n• График: "+deliveryRules.hours+".\nИтоговую стоимость и возможность доставки по адресу подтверждает оператор.";
   }
   if(isFamilyQuestion(text)) {
     const family=restaurants.filter(r=>/family|семейн|детск/i.test(r.name+" "+r.cuisine));
-    return (isKk?"Отбасымен баруға арналған нұсқа: ":"Для посещения с семьёй в каталоге отмечен вариант:\\n")+family.map(r=>"• "+r.name+" — "+r.cuisine+". "+r.branches.map(b=>b.address).join("; ")).join("\\n")+(isKk?"\\nЖұмыс уақыты мен балаларға арналған қызметтерді оператордан нақтылаңыз.":"\\nДетские услуги и актуальный режим работы лучше уточнить у оператора.");
+    return (isKk?"Отбасымен баруға арналған нұсқа: ":"Для посещения с семьёй в каталоге отмечен вариант:\n")+family.map(r=>"• "+r.name+" — "+r.cuisine+". "+r.branches.map(b=>b.address).join("; ")).join("\n")+(isKk?"\nЖұмыс уақыты мен балаларға арналған қызметтерді оператордан нақтылаңыз.":"\nДетские услуги и актуальный режим работы лучше уточнить у оператора.");
   }
   if(isAddressQuestion(text)) {
     const intentRestaurant=restaurants.find(r=>normalizeRestaurantText(text).includes(normalizeRestaurantText(r.name)));
@@ -67,7 +67,7 @@ function groupInfoReply(text:string,language:"ru"|"kk"):string|null {
   return null;
 }
 function normalizeRestaurantText(value:string):string {
-  return value.toLowerCase().replace(/[^\\p{L}\\p{N}]/gu,"");
+  return value.toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
 }
 export async function processMessage(message:string,currentSession:unknown):Promise<ChatResult> {
   const session=sanitizeSession(currentSession);
