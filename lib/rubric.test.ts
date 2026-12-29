@@ -37,11 +37,15 @@ test("rubric: non-existent dish returns real alternatives from the requested res
 });
 
 test("rubric: budget bundle never exceeds the food budget", async () => {
-  const result = await processMessage("Хочу что-нибудь до 5000 ₸, нас трое", null, { localOnly: true });
+  const first = await processMessage("Хочу что-нибудь до 5000 ₸, нас трое", null, { localOnly: true });
+  assert.equal(first.recommendations.length, 0);
+  assert.match(first.reply, /предпочтен|кухн/i);
+  assert.equal(first.session.peopleCount, 3);
+  assert.equal(first.session.budgetKzt, 5000);
+  const result = await processMessage("Без разницы", first.session, { localOnly: true });
   assert.ok(result.recommendations.length > 0);
   const total = calculateCart(result.recommendations.map((item) => ({ id: item.id, quantity: 1 }))).subtotalKzt;
   assert.ok(total <= 5000);
-  assert.equal(result.session.peopleCount, 3);
   assert.equal(result.session.budgetKzt, 5000);
 });
 
