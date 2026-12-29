@@ -75,7 +75,7 @@ export function answerKnowledgeQuestion(message: string): string | null {
     }
   }
 
-  if (/^(privet|zdravstvui|zdravstvuite|salam|salem|hello|hi|hey)\b/.test(text)) {
+  if (text.split(" ").length <= 2 && /^(privet|zdravstvui|zdravstvuite|salam|salem|hello|hi|hey)\b/.test(text)) {
     return kazakh
       ? "Сәлем! Мәзірден тағам табуға, мейрамхана мекенжайын және жеткізу шарттарын білуге көмектесемін."
       : "Здравствуйте! Помогу подобрать блюда по каталогу, найти ресторан, адрес и условия доставки.";
