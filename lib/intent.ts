@@ -101,7 +101,7 @@ function detectSpicy(text: string): SpicyPreference | null {
 function extractQuery(text: string, cuisine: string | null, restaurant: string | null): string | null {
   let query = normalizeText(text);
   const stopWords = new Set([
-    "hochu", "hochyu", "hotim", "hotyat", "chto", "nibud", "something", "anything", "neostroe", "neostro", "ne ostro", "ostroe", "ostrogo", "not", "spicy", "mild", "ne", "ostro", "day", "pokazhi", "pokazhite",
+    "hochu", "hochyu", "hotim", "hotyat", "chto", "nibud", "something", "anything", "neostroe", "neostro", "ne ostro", "ostroe", "ostrogo", "not", "spicy", "mild", "ne", "ostro", "kakoe", "to", "vkusnoe", "vkusnogo", "day", "pokazhi", "pokazhite",
     "salam", "salem", "na", "nas", "my", "dlya", "chelovek", "cheloveka", "do", "byudzhet", "budget",
     "tenge", "tenges", "tng", "kzt", "ostrogo", "ostroe", "neostroe", "neostro", "ostryi", "bez", "emes", "ashy", "adamga",
     "adam", "eki", "dvoe", "dvoih", "dve", "two", "people", "person", "gost", "pyatero", "troe",
@@ -150,8 +150,10 @@ function coerceIntent(value: unknown, fallback: ExtractedIntent): ExtractedInten
     ? input.spicy_preference as SpicyPreference : fallback.spicy_preference;
   const people = Number(input.people_count);
   const budget = Number(input.budget_kzt);
-  const query = typeof input.query === "string" && input.query.trim()
-    ? input.query.trim().slice(0, 120) : fallback.query;
+  const rawQuery = typeof input.query === "string" ? input.query.trim().slice(0, 120) : "";
+  const normalizedQuery = normalizeText(rawQuery);
+  const genericQuery = /^(?:chto nibud|chto to|kakoe nibud|neostroe?|ne ostro|bez ostrogo|not spicy|mild|something|anything|vkusnoe|vkusnogo|eda|food)$/.test(normalizedQuery);
+  const query = rawQuery && !genericQuery ? rawQuery : fallback.query;
   return {
     language,
     cuisine,
