@@ -431,7 +431,10 @@ export async function processMessage(
   if (knowledgeReply) return makeResult(knowledgeReply,session);
 
   const extracted = await extractIntent(text, session, { skipModel: options.localOnly });
-  const intent = extracted.intent;
+  let intent = extracted.intent;
+  if(/^(bez raznicy|ne vazhno|lyubaya kuhnya|vse ravno|any|anything|не важно|без разницы|любая кухня|всё равно|все равно)$/i.test(normalizeText(text))){
+    intent={...intent,cuisine:null,restaurant:null,query:null};
+  }
   const changedCuisine = Boolean(intent.cuisine && intent.cuisine !== session.cuisine);
   const changedRestaurant = Boolean(intent.restaurant && intent.restaurant !== session.restaurant);
   const changedQuery = Boolean(intent.query && normalizeText(intent.query) !== normalizeText(session.query ?? ""));
@@ -445,6 +448,7 @@ export async function processMessage(
     query: intent.query ?? (newTopic ? null : session.query),
     peopleCount: intent.people_count ?? session.peopleCount,
     budgetKzt: intent.budget_kzt ?? session.budgetKzt,
+    budgetPreferenceAsked: session.budgetPreferenceAsked,
     spicyPreference: intent.spicy_preference ?? session.spicyPreference,
     upsellDeclined:newTopic?false:session.upsellDeclined,
     updatedAt: new Date().toISOString()
@@ -455,6 +459,16 @@ export async function processMessage(
     isKazakh ? "Неше адамға таңдаймыз?" : "На сколько человек подбираем?",
     next,{aiProvider:extracted.provider}
   );
+
+  if(next.budgetKzt!==null&&!next.cuisine&&!next.restaurant&&!next.query&&!next.budgetPreferenceAsked){
+    return makeResult(
+      isKazakh
+        ?"Қай асүйді қалайсыз: азиялық, қазақ, түрік әлде бәрібір ме?"
+        :"Есть предпочтение по кухне: азиатская, казахская, турецкая или без разницы?",
+      {...next,budgetPreferenceAsked:true},
+      {aiProvider:extracted.provider}
+    );
+  }
 
   const searchQuery = intent.query ?? next.query ?? (next.cuisine || next.restaurant ? null : text);
   let candidates = findCandidates({
