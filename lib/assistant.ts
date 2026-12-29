@@ -18,12 +18,12 @@ const SESSION_CONTEXT_TTL_MS = 30 * 60 * 1000;
 
 function isShortPreferenceFollowUp(text: string): boolean {
   const normalized = normalizeText(text);
-  return /^(?:a\s+)?(?:(?:mozhno\s+)?bez ostrogo|ne ostro|neostroe?|ostroe emes|ostrogo emes|not spicy|mild|bez ostr|chut ostree|podешевле)$/.test(normalized);
+  return /^(?:a\s+)?(?:(?:mozhno\s+)?bez ostrogo|ne ostro|neostroe?|ostroe emes|ostrogo emes|not spicy|mild|bez ostr|chut ostree|podeshevle)$/.test(normalized);
 }
 
 function isFreshRecommendationRequest(text: string): boolean {
   const normalized = normalizeText(text);
-  return /^(?:(?:ya\s+)?hochu|hochyu|hotim|ishchu|podberi|posovetuy|porекомендуi|rekomenduy|mne nuzhno|nam nuzhno|chto nibud|kakoe nibud|mozhno chto nibud)\b/.test(normalized);
+  return /^(?:(?:ya\s+)?hochu|hochyu|hotim|ishchu|podberi|posovetui|porekomendui|rekomendui|mne nuzhno|nam nuzhno|chto nibud|kakoe nibud|mozhno chto nibud)\b/.test(normalized);
 }
 
 function isMenuBrowsingRequest(text: string): boolean {
@@ -37,13 +37,13 @@ function clarificationMessage(language: "ru" | "kk", missing: Array<"anchor" | "
     if (missing.includes("anchor")) questions.push("Қай асүйді қалайсыз немесе нақты қандай тағам іздеп жүрсіз?");
     if (missing.includes("people")) questions.push("Неше адамға таңдаймыз?");
     if (missing.includes("budget")) questions.push("Жалпы бюджетіңіз қанша?");
-    return "Сізге кездейсоқ ұсынбау үшін бірнеше нәрсені нақтылап алайын:\\n" + questions.map((question, index) => (index + 1) + ". " + question).join("\\n");
+    return "Сізге кездейсоқ ұсынбау үшін бірнеше нәрсені нақтылап алайын:\n" + questions.map((question, index) => (index + 1) + ". " + question).join("\n");
   }
   const questions: string[] = [];
   if (missing.includes("anchor")) questions.push("Какую кухню предпочитаете или какое конкретное блюдо хотите?");
   if (missing.includes("people")) questions.push("На сколько человек подбираем?");
   if (missing.includes("budget")) questions.push("Какой бюджет закладываем на всех?");
-  return "Чтобы не угадывать и подобрать подходящие блюда, уточните, пожалуйста:\\n" + questions.map((question, index) => (index + 1) + ". " + question).join("\\n");
+  return "Чтобы не угадывать и подобрать подходящие блюда, уточните, пожалуйста:\n" + questions.map((question, index) => (index + 1) + ". " + question).join("\n");
 }
 
 
