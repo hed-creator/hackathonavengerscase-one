@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { database, menuItems, restaurants } from "./data";
 import { calculateDelivery } from "./pricing";
-import { searchMenu } from "./menu";
+import { searchMenu } from "./menu";\nimport { findCandidates } from "./recommendations";
 import { isOpenByHours } from "./hours";
 import { parseIntentLocally } from "./intent";
 import { processMessage } from "./assistant";
@@ -53,6 +53,26 @@ test("Asian budget request does not turn context words into a false dish query",
   assert.equal(intent.people_count,2);
   assert.equal(intent.budget_kzt,7000);
   assert.equal(intent.query,null);
+});
+test("five guests asking for beshbarmak finds exact dishes across MK Family restaurants",async()=>{
+  const intent=parseIntentLocally("Нас 5 человек, хотим бешбармак");
+  assert.equal(intent.people_count,5);
+  assert.equal(intent.cuisine,"kazakh");
+  assert.equal(intent.query,"beshbarmak");
+  const candidates=findCandidates({query:intent.query,cuisine:intent.cuisine});
+  assert.ok(candidates.length>=7);
+  assert.ok(candidates.some(item=>item.restaurant==="AFSONA"));
+  assert.ok(candidates.some(item=>item.restaurant==="Afsona Family"));
+  assert.ok(candidates.some(item=>item.restaurant==="Sarqyt"));
+  const result=await processMessage("Нас 5 человек, хотим бешбармак",null);
+  assert.ok(result.recommendations.length>0);
+  assert.ok(result.recommendations.every(item=>/бешбармак/i.test(item.name)));
+});
+test("exact dish matching is not restricted to the default cuisine restaurant",()=>{
+  const candidates=findCandidates({query:"beshbarmak",cuisine:"kazakh"});
+  assert.ok(candidates.some(item=>item.restaurant==="Afsona Family"));
+  assert.ok(candidates.some(item=>item.restaurant==="AFSONA"));
+  assert.ok(candidates.some(item=>item.restaurant==="Sarqyt"));
 });
 test("follow-up spice preference keeps the previous cuisine context",async()=>{
   const first=await processMessage("Сәлем! Хочу что-нибудь азиатское, нас двое, до 7000 тенге",null);
