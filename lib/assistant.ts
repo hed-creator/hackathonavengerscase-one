@@ -54,23 +54,6 @@ export async function processMessage(message: string, currentSession: unknown): 
     spiciness: item.spiciness
   }));
 
-  const responseSchema = {
-    type: "OBJECT",
-    properties: {
-      reply: { type: "STRING" },
-      recommendation_ids: { type: "ARRAY", items: { type: "STRING" } },
-      language: { type: "STRING", enum: ["ru", "kk", "mixed"] },
-      cuisine: { type: "STRING", nullable: true },
-      restaurant: { type: "STRING", nullable: true },
-      query: { type: "STRING", nullable: true },
-      people_count: { type: "INTEGER", nullable: true },
-      budget_kzt: { type: "INTEGER", nullable: true },
-      spicy_preference: { type: "STRING", enum: ["any", "not_spicy", "spicy"] },
-      upsell_declined: { type: "BOOLEAN" }
-    },
-    required: ["reply", "recommendation_ids", "language", "cuisine", "restaurant", "query", "people_count", "budget_kzt", "spicy_preference", "upsell_declined"]
-  };
-
   const systemPrompt = [
     "Ты — полноценный AI-консультант MK Family. Ты сам понимаешь естественный язык, ведёшь диалог, отвечаешь на вопросы о ресторанах, меню, адресах, графике и доставке, учитываешь весь переданный контекст и формулируешь ответ.",
     "Единственный источник блюд и цен — переданный каталог. Не выдумывай блюда, ID, рестораны, цены, ингредиенты, скидки, наличие, доставочные тарифы или условия, которых нет в данных.",
