@@ -1,6 +1,5 @@
 import { restaurants } from "./data";
 import { normalizeText } from "./normalize";
-import { searchMenu } from "./menu";
 import type { ChatSession, ExtractedIntent, Language, SpicyPreference } from "./types";
 
 const emptyIntent = (): ExtractedIntent => ({
@@ -166,12 +165,6 @@ function coerceIntent(value: unknown, fallback: ExtractedIntent): ExtractedInten
   };
 }
 
-function isLocallyResolvable(intent: ExtractedIntent): boolean {
-  if (intent.cuisine || intent.restaurant || intent.budget_kzt !== null ||
-      intent.people_count !== null || intent.spicy_preference !== null) return true;
-  return Boolean(intent.query && searchMenu({ query: intent.query }).length > 0);
-}
-
 export async function extractIntent(
   text: string,
   session?: ChatSession,
@@ -179,7 +172,7 @@ export async function extractIntent(
 ): Promise<{ intent: ExtractedIntent; provider: "gemini" | "rules" }> {
   const fallback = parseIntentLocally(text);
   const key = process.env.GEMINI_API_KEY;
-  if (!key || options.skipModel || isLocallyResolvable(fallback)) return { intent: fallback, provider: "rules" };
+  if (!key || options.skipModel) return { intent: fallback, provider: "rules" };
 
   try {
     const schema = {
@@ -196,7 +189,7 @@ export async function extractIntent(
       },
       required: ["language", "cuisine", "restaurant", "query", "people_count", "budget_kzt", "spicy_preference", "order_intent"]
     };
-    const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+    const model = "gemini-3.8-flash";
     const response = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
       {
@@ -222,13 +215,13 @@ export async function extractIntent(
             }]
           }],
           generationConfig: {
-            maxOutputTokens: 256,
+            temperature: 0,
+            maxOutputTokens: 512,
             responseMimeType: "application/json",
-            responseSchema: schema,
-            thinkingConfig: { thinkingLevel: "LOW" }
+            responseSchema: schema
           }
         }),
-        signal: AbortSignal.timeout(6500)
+        signal: AbortSignal.timeout(12_000)
       }
     );
     if (!response.ok) throw new Error("Gemini API status " + response.status);
