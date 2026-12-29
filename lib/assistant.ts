@@ -141,8 +141,9 @@ export async function processMessage(
   };
   const isKazakh = next.language === "kk";
 
-  const recommendationSignal = intent.order_intent === "recommendation" ||
-    intent.spicy_preference !== null || intent.people_count !== null || intent.budget_kzt !== null ||
+  const recommendationSignal = session.awaitingClarification === true ||
+    intent.order_intent === "recommendation" || intent.spicy_preference !== null ||
+    intent.people_count !== null || intent.budget_kzt !== null ||
     Boolean(intent.cuisine || intent.restaurant || intent.query) || isFreshRecommendationRequest(text);
   const missing: Array<"anchor" | "people" | "budget"> = [];
   if (!next.cuisine && !next.restaurant && !next.query) missing.push("anchor");
