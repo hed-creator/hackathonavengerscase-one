@@ -67,6 +67,7 @@ test("five guests asking for beshbarmak finds exact dishes across MK Family rest
   const result=await processMessage("Нас 5 человек, хотим бешбармак",null);
   assert.ok(result.recommendations.length>0);
   assert.ok(result.recommendations.every(item=>/бешбармак/i.test(item.name)));
+  assert.equal(result.session.restaurant,null);
 });
 test("exact dish matching is not restricted to the default cuisine restaurant",()=>{
   const candidates=findCandidates({query:"beshbarmak",cuisine:"kazakh"});
@@ -77,6 +78,8 @@ test("exact dish matching is not restricted to the default cuisine restaurant",(
 test("follow-up spice preference keeps the previous cuisine context",async()=>{
   const first=await processMessage("Сәлем! Хочу что-нибудь азиатское, нас двое, до 7000 тенге",null);
   assert.ok(first.recommendations.length>0);
+  assert.ok(first.recommendations.every(item=>item.restaurant==="Wok Point"));
+  assert.equal(first.session.restaurant,null);
   const second=await processMessage("А без острого?",first.session);
   assert.ok(second.recommendations.length>0);
   assert.ok(second.recommendations.every(item=>item.spiciness==="неострое"));
