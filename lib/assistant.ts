@@ -96,10 +96,9 @@ export async function processMessage(
   const byId=new Map(menuItems.map((item)=>[item.id,item]));
   let recommendations=ids.map((id)=>byId.get(id)).filter((item):item is MenuItem=>Boolean(item));
   const budgetKzt=nullableInteger(parsed.budget_kzt,1,1_000_000)??session.budgetKzt;
-  const requestedRestaurant=nullableString(parsed.restaurant,80);
-  if(requestedRestaurant&&database.restaurants.some((restaurant)=>restaurant.name===requestedRestaurant)){
-    recommendations=recommendations.filter((item)=>item.restaurant===requestedRestaurant);
-  }
+  const parsedRestaurant=nullableString(parsed.restaurant,80);
+  const requestedRestaurant=parsedRestaurant&&database.restaurants.some((restaurant)=>restaurant.name===parsedRestaurant)?parsedRestaurant:null;
+  if(requestedRestaurant){ recommendations=recommendations.filter((item)=>item.restaurant===requestedRestaurant); }
   if(budgetKzt!==null&&recommendations.reduce((sum,item)=>sum+item.price_kzt,0)>budgetKzt)recommendations=[];
 
   const candidate=typeof parsed.upsell_id==="string"?byId.get(parsed.upsell_id):undefined;
