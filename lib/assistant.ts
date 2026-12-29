@@ -116,8 +116,9 @@ export async function processMessage(
   const changedQuery = Boolean(intent.query && normalizeText(intent.query) !== normalizeText(session.query ?? ""));
   const preferenceOnlyNewTopic = intent.spicy_preference !== null && !intent.cuisine && !intent.restaurant && !intent.query &&
     !preferenceFollowUp && session.awaitingClarification !== true;
+  const explicitAnchorRequest = intentHasAnchor && session.awaitingClarification !== true && !preferenceFollowUp;
   const newTopic = !fillingMissingAnchor && !preferenceFollowUp &&
-    (isFreshRecommendationRequest(text) || changedCuisine || changedRestaurant || changedQuery || preferenceOnlyNewTopic);
+    (isFreshRecommendationRequest(text) || explicitAnchorRequest || changedCuisine || changedRestaurant || changedQuery || preferenceOnlyNewTopic);
 
   const next: ChatSession = {
     ...session,
