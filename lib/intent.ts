@@ -152,7 +152,12 @@ function coerceIntent(value: unknown, fallback: ExtractedIntent): ExtractedInten
   const budget = Number(input.budget_kzt);
   const rawQuery = typeof input.query === "string" ? input.query.trim().slice(0, 120) : "";
   const normalizedQuery = normalizeText(rawQuery);
-  const genericQuery = /^(?:chto nibud|chto to|kakoe nibud|neostroe?|ne ostro|bez ostrogo|not spicy|mild|something|anything|vkusnoe|vkusnogo|eda|food)$/.test(normalizedQuery);
+  const genericQueryTokens = new Set([
+    "chto", "nibud", "to", "kakoe", "neostroe", "neostro", "ne", "ostro", "ostroe", "ostrogo",
+    "bez", "not", "spicy", "mild", "something", "anything", "vkusnoe", "vkusnogo", "eda", "food"
+  ]);
+  const genericQuery = normalizedQuery.length > 0 &&
+    normalizedQuery.split(" ").every((token) => genericQueryTokens.has(token));
   const query = rawQuery && !genericQuery ? rawQuery : fallback.query;
   return {
     language,
