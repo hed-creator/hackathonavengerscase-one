@@ -116,26 +116,31 @@ function parseRequestedAt(text:string,now:Date):Date|null {
 }
 function timeSummary(draft:ChatOrderDraft,session:ChatSession):{text:string;valid:boolean;subtotal:number;delivery:number} {
   const calculated=calculateCart(session.cart);
-  if(calculated.errors.length||!calculated.lines.length)return {text:"Не удалось проверить позиции корзины. Выберите блюда из каталога заново.",valid:false,subtotal:0,delivery:0};
+  const kk=session.language==="kk";
+  if(calculated.errors.length||!calculated.lines.length)return {
+    text:kk?"Себеттегі тағамдарды тексере алмадым. Мәзірден қайта таңдаңыз.":"Не удалось проверить позиции корзины. Выберите блюда из каталога заново.",
+    valid:false,subtotal:0,delivery:0
+  };
   const byRestaurant=new Map<string,number>();
   for(const line of calculated.lines)byRestaurant.set(line.restaurant,(byRestaurant.get(line.restaurant)??0)+line.lineTotalKzt);
   let delivery=0;
   const restaurantLines=[...byRestaurant.entries()].map(([name,subtotal])=>{
     const quote=calculateDelivery(subtotal,draft.deliveryArea??"city",draft.fulfillment??"delivery");
     delivery+=quote.feeFromKzt;
-    return name+": "+money(subtotal)+" · "+(quote.free?"доставка бесплатно":"доставка "+quote.label);
+    const deliveryLabel=quote.free?(kk?"жеткізу тегін":"доставка бесплатно"):(kk?"жеткізу "+quote.label:"доставка "+quote.label);
+    return name+": "+money(subtotal)+" · "+deliveryLabel;
   });
   const parts=[
-    "Проверьте заявку:",
+    kk?"Тапсырысты тексеріңіз:":"Проверьте заявку:",
     ...calculated.lines.map((line)=>"• "+line.name+" ×"+line.quantity+" — "+money(line.lineTotalKzt)+" ("+line.restaurant+")"),
     ...restaurantLines,
-    "Блюда: "+money(calculated.subtotalKzt),
-    "Предварительная доставка: "+(delivery? "от "+money(delivery):"0 ₸"),
-    "Предварительный итог: от "+money(calculated.subtotalKzt+delivery),
-    "Получение: "+(draft.fulfillment==="delivery"?"доставка":"самовывоз"),
-    draft.fulfillment==="delivery"?"Зона: "+(draft.deliveryArea==="suburb"?"пригород":"город")+". Адрес: "+(draft.address??"—")+".":"",
-    "Время: "+(draft.requestedAt?formatAktobeDate(new Date(draft.requestedAt)):"—"),
-    "Оплата: "+(draft.paymentMethod==="cash"?"наличными (демо)":draft.paymentMethod==="card"?"картой при получении (демо)":"демо-режим")
+    (kk?"Тағамдар: ":"Блюда: ")+money(calculated.subtotalKzt),
+    (kk?"Алдын ала жеткізу: ":"Предварительная доставка: ")+(delivery?(kk?"бастап ":"от ")+money(delivery):"0 ₸"),
+    (kk?"Алдын ала жалпы сома: ":"Предварительный итог: от ")+money(calculated.subtotalKzt+delivery),
+    (kk?"Алу тәсілі: ":"Получение: ")+(draft.fulfillment==="delivery"?(kk?"жеткізу":"доставка"):(kk?"өзі алып кету":"самовывоз")),
+    draft.fulfillment==="delivery"?(kk?"Аймақ: "+(draft.deliveryArea==="suburb"?"қала сырты":"қала ішінде")+". Мекенжай: "+(draft.address??"—")+".":"Зона: "+(draft.deliveryArea==="suburb"?"пригород":"город")+". Адрес: "+(draft.address??"—")+"."):"",
+    (kk?"Уақыты: ":"Время: ")+(draft.requestedAt?formatAktobeDate(new Date(draft.requestedAt)):"—"),
+    (kk?"Төлем: ":"Оплата: ")+(draft.paymentMethod==="cash"?(kk?"қолма-қол (демо)":"наличными (демо)"):draft.paymentMethod==="card"?(kk?"алу кезінде картамен (демо)":"картой при получении (демо)"):(kk?"демо режимі":"демо-режим"))
   ];
   return {text:parts.join("\n"),valid:true,subtotal:calculated.subtotalKzt,delivery};
 }
@@ -206,7 +211,7 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
     const delivery=/(достав|курьер|жеткіз|жеткиз|delivery|courier|привез)/i.test(text);
     const pickup=/(самовывоз|заберу|алып кет|өзім ала|ozim ala|pickup|pick up)/i.test(text);
     if(!delivery&&!pickup){
-      return answerForOrderStep(isKazakh?"Жеткізу ме, әлде өзіңіз алып кетесіз бе?":"Выберите получение: доставка или самовывоз.",session);
+      return answerForOrderStep(localized(session,"Выберите получение: доставка или самовывоз.","Алу тәсілін таңдаңыз: жеткізу немесе өзіңіз алып кету."),session);
     }
     const fulfillment:Fulfillment=delivery?"delivery":"pickup";
     const nextDraft={...draft,fulfillment};
@@ -215,19 +220,19 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
     if(missing){
       const restaurant=restaurants.find((entry)=>entry.name===missing)!;
       return answerForOrderStep(
-        "У "+missing+" два филиала. Выберите: "+restaurant.branches.map((branch,index)=>(index+1)+") "+branch.address+" ("+branch.opens+"–"+branch.closes+")").join("; ")+".",
+        localized(session,"У "+missing+" два филиала. Выберите: "+restaurant.branches.map((branch,index)=>(index+1)+") "+branch.address+" ("+branch.opens+"–"+branch.closes+")").join("; ")+".",missing+" мейрамханасында екі филиал бар. Біреуін таңдаңыз: "+restaurant.branches.map((branch,index)=>(index+1)+") "+branch.address+" ("+branch.opens+"–"+branch.closes+")").join("; ")+ "."),
         {...provisional,orderDraft:{...nextDraft,stage:"branch"}}
       );
     }
     return answerForOrderStep(
-      delivery?"В какой зоне адрес: по городу или пригород? Для пригорода назовите населённый пункт.":"На какое время подготовить самовывоз? Заказу нужно минимум 60 минут.",
+      delivery?localized(session,"В какой зоне адрес: по городу или пригород? Для пригорода назовите населённый пункт.","Мекенжай қай аймақта: қала ішінде ме, қала сыртында ма? Қала сыртында болса, елді мекенді атаңыз.") : localized(session,"На какое время подготовить самовывоз? Заказу нужно минимум 60 минут.","Өзіңіз алып кету уақытын көрсетіңіз. Тапсырысқа кемінде 60 минут қажет."),
       {...provisional,orderDraft:{...nextDraft,stage:delivery?"area":"time"}}
     );
   }
   if(draft.stage==="branch"){
     const missing=findMissingBranch(session);
     if(!missing)return answerForOrderStep(
-      draft.fulfillment==="delivery"?"В какой зоне адрес: по городу или пригород?":"На какое время подготовить самовывоз? Минимум 60 минут.",
+      draft.fulfillment==="delivery"?localized(session,"В какой зоне адрес: по городу или пригород?","Мекенжай қала ішінде ме, қала сыртында ма?"):localized(session,"На какое время подготовить самовывоз? Минимум 60 минут.","Өзіңіз алып кету уақытын көрсетіңіз. Кемінде 60 минут қажет."),
       {...session,orderDraft:{...draft,stage:draft.fulfillment==="delivery"?"area":"time"}}
     );
     const restaurant=restaurants.find((entry)=>entry.name===missing)!;
@@ -242,7 +247,7 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
     const nextMissing=findMissingBranch(provisional);
     if(nextMissing){
       const nextRestaurant=restaurants.find((entry)=>entry.name===nextMissing)!;
-      return answerForOrderStep("Теперь выберите филиал "+nextMissing+": "+nextRestaurant.branches.map((branch,index)=>(index+1)+") "+branch.address).join("; ")+".",provisional);
+      return answerForOrderStep(localized(session,"Теперь выберите филиал "+nextMissing+": "+nextRestaurant.branches.map((branch,index)=>(index+1)+") "+branch.address).join("; ")+".","Енді "+nextMissing+" филиалын таңдаңыз: "+nextRestaurant.branches.map((branch,index)=>(index+1)+") "+branch.address).join("; ")+ "."),provisional);
     }
     return answerForOrderStep(
       draft.fulfillment==="delivery"?"В какой зоне адрес: по городу или пригород? Для пригорода назовите населённый пункт.":"На какое время подготовить самовывоз? Минимум 60 минут.",
@@ -270,11 +275,11 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
     try{validateDeliveryArea(draft.deliveryArea??"city",text);}
     catch(error){return answerForOrderStep(error instanceof Error?error.message:"Проверьте зону доставки.",session);}
     const next={...session,orderDraft:{...draft,address:text.trim().slice(0,180),stage:"time" as const}};
-    return answerForOrderStep("Адрес записан. На какое время нужен заказ? Минимум через 60 минут. Например: «через 90 минут» или «в 19:30».",next);
+    return answerForOrderStep(localized(session,"Адрес записан. На какое время нужен заказ? Минимум через 60 минут. Например: «через 90 минут» или «в 19:30».","Мекенжай сақталды. Қай уақытқа тапсырыс керек? Кемінде 60 минут. Мысалы: «90 минуттан кейін» немесе «19:30-да»."),next);
   }
   if(draft.stage==="time"||draft.stage==="time_confirmation"){
     if(draft.stage==="time_confirmation"&&isAffirmative(text)&&draft.suggestedAt){
-      return answerForOrderStep("Принято. Время "+formatAktobeDate(new Date(draft.suggestedAt))+". Как оплатите: наличными или картой при получении? Это демонстрационный выбор, списания не будет.",{
+      return answerForOrderStep(localized(session,"Принято. Время "+formatAktobeDate(new Date(draft.suggestedAt))+". Как оплатите: наличными или картой при получении? Это демонстрационный выбор, списания не будет.","Қабылданды. Уақыты: "+formatAktobeDate(new Date(draft.suggestedAt))+". Қалай төлейсіз: қолма-қол немесе алған кезде картамен? Бұл демо, ақша алынбайды."),{
         ...session,orderDraft:{...draft,stage:"payment",requestedAt:draft.suggestedAt,suggestedAt:null}
       });
     }
@@ -288,7 +293,7 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
     const requirements=findRequirements(session);
     const earliest=findEarliestCommonOrderTime(requirements,now,draft.fulfillment??"delivery");
     if(!earliest){
-      return answerForOrderStep("Не нашёл общего рабочего времени для выбранных ресторанов. Измените состав заказа или уточните время у оператора.",session);
+      return answerForOrderStep(localized(session,"Не нашёл общего рабочего времени для выбранных ресторанов. Измените состав заказа или уточните время у оператора.","Таңдалған мейрамханаларға ортақ жұмыс уақытын таба алмадым. Тапсырыс құрамын өзгертіңіз немесе оператордан нақтылаңыз."),session);
     }
     const minimum=now.getTime()+deliveryRules.min_minutes*60_000;
     const allOpen=requirements.every(({restaurantName,branch})=>{
@@ -297,12 +302,12 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
     });
     if(requested.getTime()<minimum||!allOpen){
       return answerForOrderStep(
-        "Такое время недоступно: нужен минимум час на приготовление, а рестораны должны работать к выбранному времени. Ближайший общий вариант — "+formatAktobeDate(earliest)+". Подойдёт?",
+        localized(session,"Такое время недоступно: нужен минимум час на приготовление, а рестораны должны работать к выбранному времени. Ближайший общий вариант — "+formatAktobeDate(earliest)+". Подойдёт?","Бұл уақыт қолжетімсіз: дайындауға кемінде бір сағат керек және барлық мейрамхана жұмыс істеуі тиіс. Ең жақын ортақ уақыт — "+formatAktobeDate(earliest)+". Сәйкес келе ме?"),
         {...session,orderDraft:{...draft,stage:"time_confirmation",suggestedAt:earliest.toISOString()}}
       );
     }
     return answerForOrderStep(
-      "Время "+formatAktobeDate(requested)+" подходит по минимальному сроку и графику выбранных филиалов. Как оплатите: наличными или картой при получении? Это демо, списания не будет.",
+      localized(session,"Время "+formatAktobeDate(requested)+" подходит по минимальному сроку и графику выбранных филиалов. Как оплатите: наличными или картой при получении? Это демо, списания не будет.","Уақыт "+formatAktobeDate(requested)+" филиалдардың кестесіне және ең аз мерзімге сәйкес келеді. Қалай төлейсіз: қолма-қол немесе алған кезде картамен? Бұл демо, ақша алынбайды."),
       {...session,orderDraft:{...draft,stage:"payment",requestedAt:requested.toISOString(),suggestedAt:null}}
     );
   }
@@ -312,7 +317,7 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
     else if(/карт|card|банк карт|карта/i.test(text))paymentMethod="card";
     else if(/демо|тест|simulat/i.test(text))paymentMethod="simulated";
     if(!paymentMethod){
-      return answerForOrderStep("Выберите способ оплаты: наличными или картой при получении. Это только демонстрация, реальная оплата не выполняется.",session);
+      return answerForOrderStep(localized(session,"Выберите способ оплаты: наличными или картой при получении. Это только демонстрация, реальная оплата не выполняется.","Төлем тәсілін таңдаңыз: қолма-қол немесе алған кезде картамен. Бұл тек демо, нақты төлем жасалмайды."),session);
     }
     const nextDraft={...draft,paymentMethod,stage:"confirmation" as const};
     const summary=timeSummary(nextDraft,session);
@@ -324,11 +329,11 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
   if(draft.stage==="confirmation"){
     if(!isAffirmative(text)){
       if(isNegative(text)){
-        return answerForOrderStep("Заявку не отправлял. Корзина сохранена; напишите «оформить заказ», когда будете готовы.",{
+        return answerForOrderStep(localized(session,"Заявку не отправлял. Корзина сохранена; напишите «оформить заказ», когда будете готовы.","Өтінім жіберілген жоқ. Себет сақталды. Дайын болғанда «тапсырыс беру» деп жазыңыз."),{
           ...session,orderDraft:null
         });
       }
-      return answerForOrderStep("Отправить заявку оператору? Ответьте «да» для подтверждения или «нет» для отмены.",session);
+      return answerForOrderStep(localized(session,"Отправить заявку оператору? Ответьте «да» для подтверждения или «нет» для отмены.","Өтінімді операторға жіберейін бе? Растау үшін «иә», бас тарту үшін «жоқ» деп жауап беріңіз."),session);
     }
     try{
       const order=await createDemoOrder({
@@ -341,7 +346,7 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
         paymentMethod:draft.paymentMethod??"simulated"
       });
       return answerForOrderStep(
-        "Заявка "+order.id+" создана и передана в очередь ожидания оператора. Статус: "+order.status+". Предварительный итог от "+money(order.preliminaryTotalFromKzt)+". Оплата не выполнялась; оператор должен подтвердить наличие, время и тариф.",
+        localized(session,"Заявка "+order.id+" создана и передана в очередь ожидания оператора. Статус: "+order.status+". Предварительный итог от "+money(order.preliminaryTotalFromKzt)+". Оплата не выполнялась; оператор должен подтвердить наличие, время и тариф.","Өтінім "+order.id+" жасалып, оператор кезегіне жіберілді. Мәртебесі: "+order.status+". Алдын ала жалпы сома "+money(order.preliminaryTotalFromKzt)+". Төлем жасалған жоқ; оператор қолжетімділікті, уақытты және жеткізу құнын растауы керек."),
         {...session,cart:[],orderDraft:null,lastRecommendationIds:[],pendingUpsellId:null,upsellDeclined:false},
         "rules",order
       );
@@ -352,7 +357,7 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
       });
     }
   }
-  return answerForOrderStep("Продолжим оформление. Выберите доставку или самовывоз.",session);
+  return answerForOrderStep(localized(session,"Продолжим оформление. Выберите доставку или самовывоз.","Рәсімдеуді жалғастырайық. Жеткізуді немесе өзіңіз алып кетуді таңдаңыз."),session);
 }
 
 async function handlePendingUpsell(text:string,session:ChatSession):Promise<ChatResult|null>{
@@ -414,7 +419,7 @@ export async function processMessage(
 
   if(isStartOrderRequest(text)){
     if(session.cart.length){
-      return answerForOrderStep("Начинаем оформление. Как получите заказ: доставка или самовывоз?",{
+      return answerForOrderStep(localized(session,"Начинаем оформление. Как получите заказ: доставка или самовывоз?","Тапсырысты рәсімдейік. Қалай аласыз: жеткізу ме, әлде өзіңіз алып кетесіз бе?"),{
         ...session,orderDraft:startDraft("fulfillment")
       });
     }
