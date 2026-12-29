@@ -63,8 +63,8 @@ test("restaurant overview answers from the eight verified MK Family locations",a
 });
 test("delivery questions return actual delivery thresholds and do not search dishes",async()=>{
   const result=await processMessage("Как работает доставка?",null);
-  assert.match(result.reply,/7 000/);
-  assert.match(result.reply,/15 000/);
+  assert.match(result.reply,/7\\s000/);
+  assert.match(result.reply,/15\\s000/);
   assert.equal(result.recommendations.length,0);
 });
 test("family question returns an in-group restaurant",async()=>{
