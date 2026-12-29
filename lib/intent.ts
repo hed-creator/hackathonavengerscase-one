@@ -110,7 +110,7 @@ function extractQuery(text: string, cuisine: string | null, restaurant: string |
     "food", "cuisine", "edu", "eda", "menyu", "menu", "restoran", "restorana", "restorane", "restoranov",
     "zavedenie", "gde", "nahoditsya", "adres", "where", "address", "location", "kakie", "kakaya",
     "kakoi", "kakoy", "est", "chto", "mne", "mozhno", "kak", "rasskazhi", "please", "the", "for",
-    "variant", "varianty", "drugoi", "drugie", "eshe", "eshche", "alternativy", "na", "chela"
+    "variant", "varianty", "drugoi", "drugie", "eshe", "eshche", "alternativy", "na", "chela", "blyudo", "blyuda", "dish", "dishes", "item", "items"
   ]);
   query = query.split(" ").filter((token) => !stopWords.has(token)).join(" ");
   query = query.replace(/\b(aziat\w*|panaziat\w*|asian|japan\w*|kazakh\w*|qazaq\w*|nacional\w*|uzbek\w*|turetsk\w*|turkish|halal|bakery|pekar\w*|vypech\w*|coffee|kofe\w*|family|seme\w*|vostochn\w*|oriental|eastern|kuhn\w*)\b/g, " ");
