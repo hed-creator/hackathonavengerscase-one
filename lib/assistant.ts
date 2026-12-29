@@ -235,7 +235,7 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
     const selected=restaurant.branches.find((branch)=>normalizeText(text).includes(normalizeText(branch.address)))??
       (number?restaurant.branches[Number(number[1])-1]:undefined);
     if(!selected){
-      return answerForOrderStep(localized(session,"Выберите филиал "+missing+": "+restaurant.branches.map((branch,index)=>(index+1)+") "+branch.address).join("; ")+".",missing+" филиалын таңдаңыз: "+restaurant.branches.map((branch,index)=>(index+1)+") "+branch.address).join("; ")+".",session);
+      return answerForOrderStep(localized(session,"Выберите филиал "+missing+": "+restaurant.branches.map((branch,index)=>(index+1)+") "+branch.address).join("; ")+".",missing+" филиалын таңдаңыз: "+restaurant.branches.map((branch,index)=>(index+1)+") "+branch.address).join("; ")+ "."),session);
     }
     const branchByRestaurant={...draft.branchByRestaurant,[missing]:selected.address};
     const provisional={...session,orderDraft:{...draft,branchByRestaurant}};
@@ -255,10 +255,10 @@ async function processOrderStage(text:string,session:ChatSession,now:Date):Promi
     const city=/(po gorodu|gorod|aktobe|city|qala ishinde|по городу|город|актобе|қала ішінде)/i.test(normalized);
     const area:DeliveryArea|null=namedSuburb||genericSuburb?"suburb":city?"city":null;
     if(!area){
-      return answerForOrderStep(localized(session,"Уточните зону доставки: по городу или пригород. Пригородные зоны из каталога: "+deliveryRules.suburb.filter((name)=>normalizeText(name)!=="prigorod").join(", ")+".","Жеткізу аймағын таңдаңыз: қала ішінде немесе қала сыртында. Қала сыртындағы аймақтар: "+deliveryRules.suburb.filter((name)=>normalizeText(name)!=="prigorod").join(", ")+".",session);
+      return answerForOrderStep(localized(session,"Уточните зону доставки: по городу или пригород. Пригородные зоны из каталога: "+deliveryRules.suburb.filter((name)=>normalizeText(name)!=="prigorod").join(", ")+".","Жеткізу аймағын таңдаңыз: қала ішінде немесе қала сыртында. Қала сыртындағы аймақтар: "+deliveryRules.suburb.filter((name)=>normalizeText(name)!=="prigorod").join(", ")+ "."),session);
     }
     if(area==="suburb"&&!namedSuburb){
-      return answerForOrderStep(localized(session,"Назовите конкретную пригородную зону: "+deliveryRules.suburb.filter((name)=>normalizeText(name)!=="prigorod").join(", ")+".","Нақты қала маңындағы аймақты атаңыз: "+deliveryRules.suburb.filter((name)=>normalizeText(name)!=="prigorod").join(", ")+".",session);
+      return answerForOrderStep(localized(session,"Назовите конкретную пригородную зону: "+deliveryRules.suburb.filter((name)=>normalizeText(name)!=="prigorod").join(", ")+".","Нақты қала маңындағы аймақты атаңыз: "+deliveryRules.suburb.filter((name)=>normalizeText(name)!=="prigorod").join(", ")+ "."),session);
     }
     return answerForOrderStep(
       localized(session,area==="suburb"?"Зона "+namedSuburb+" отмечена как пригород. Теперь напишите улицу и номер дома.":"Зона «по городу» выбрана. Напишите улицу и номер дома.",area==="suburb"?namedSuburb+" қала сыртындағы аймақ ретінде белгіленді. Көше мен үй нөмірін жазыңыз.":"Қала ішіндегі жеткізу таңдалды. Көше мен үй нөмірін жазыңыз."),
