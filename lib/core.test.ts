@@ -54,6 +54,29 @@ test("Asian budget request does not turn context words into a false dish query",
   assert.equal(intent.budget_kzt,7000);
   assert.equal(intent.query,null);
 });
+test("restaurant overview answers from the eight verified MK Family locations",async()=>{
+  const result=await processMessage("А какие рестораны есть?",null);
+  assert.match(result.reply,/8 ресторанов/);
+  assert.match(result.reply,/Wok Point/);
+  assert.match(result.reply,/Traveler's Coffee/);
+  assert.equal(result.recommendations.length,0);
+});
+test("delivery questions return actual delivery thresholds and do not search dishes",async()=>{
+  const result=await processMessage("Как работает доставка?",null);
+  assert.match(result.reply,/7 000/);
+  assert.match(result.reply,/15 000/);
+  assert.equal(result.recommendations.length,0);
+});
+test("family question returns an in-group restaurant",async()=>{
+  const result=await processMessage("Какой ресторан подойдет для семьи с детьми?",null);
+  assert.match(result.reply,/Afsona Family/);
+  assert.equal(result.recommendations.length,0);
+});
+test("restaurant address question returns verified group branch address",async()=>{
+  const result=await processMessage("Где находится Sarqyt?",null);
+  assert.match(result.reply,/Абилкайыр-хана, 52а/);
+  assert.equal(result.recommendations.length,0);
+});
 test("five guests asking for beshbarmak finds exact dishes across MK Family restaurants",async()=>{
   const intent=parseIntentLocally("Нас 5 человек, хотим бешбармак");
   assert.equal(intent.people_count,5);
