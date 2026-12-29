@@ -32,7 +32,7 @@ function createSession(cart: CartLine[] = []): ChatSession {
     : "mk-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
   return {
     id, language: "ru", cuisine: null, restaurant: null, query: null,
-    peopleCount: null, budgetKzt: null, spicyPreference: "any",
+    peopleCount: null, budgetKzt: null, budgetPreferenceAsked: false, spicyPreference: "any",
     cart: cart.map((line) => ({ id: line.item.id, quantity: line.quantity })),
     upsellDeclined: false, pendingUpsellId: null, orderDraft: null,
     lastRecommendationIds: [], updatedAt: new Date().toISOString()
