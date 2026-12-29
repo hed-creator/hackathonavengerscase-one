@@ -9,7 +9,7 @@ export interface ChatResult {
   session:ChatSession;
   recommendations:MenuItem[];
   upsell:MenuItem|null;
-  aiProvider:"openai"|"rules";
+  aiProvider:"gemini"|"rules";
 }
 const money=(value:number)=>value.toLocaleString("ru-RU")+" ₸";
 function isPolicyOverride(text:string):boolean {
