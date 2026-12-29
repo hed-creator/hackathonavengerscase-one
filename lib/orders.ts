@@ -46,7 +46,7 @@ export function validateDeliveryArea(area:DeliveryArea,address:string):void {
     .filter((name)=>normalizedAddress.includes(normalizeText(name)));
   if(area==="suburb"&&!namedSuburbs.length){
     throw new OrderValidationError(
-      "Для пригородного тарифа укажите один из районов: "+
+      "Для пригородного тарифа укажите конкретную пригородную зону из списка: "+
       deliveryRules.suburb.filter((name)=>normalizeText(name)!=="prigorod").join(", ")+"."
     );
   }
