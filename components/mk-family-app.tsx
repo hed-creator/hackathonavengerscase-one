@@ -195,97 +195,99 @@ export default function MkFamilyApp(){
   return <main>
     <header className="site-header">
       <a className="brand" href="#top" aria-label="MK Family — на главную">
-        <span className="brand-mark">MK</span><span><strong>MK FAMILY</strong><small>RESTAURANT COLLECTION</small></span>
+        <span className="brand-mark">MK<span>.</span></span>
+        <span className="brand-wording"><strong>MK FAMILY</strong><small>FOOD COLLECTIVE · AKTOBE</small></span>
       </a>
-      <nav className="main-nav"><a href="#restaurants">Рестораны</a><a href="#menu">Меню</a><a href="#how">Как работает</a></nav>
+      <nav className="main-nav" aria-label="Основная навигация">
+        <a href="#restaurants">Рестораны <sup>08</sup></a><a href="#menu">Меню</a><a href="#how">Как это работает</a>
+      </nav>
       <div className="header-actions">
-        <button className="button button-ghost button-small" onClick={()=>setChatOpen(true)}>AI-помощник</button>
+        <button className="header-ai" onClick={()=>setChatOpen(true)}><span>✳</span> Спросить AI</button>
         <button className="cart-button" onClick={()=>setCartOpen(true)} aria-label="Открыть корзину">
-          Корзина <span>{cart.reduce((sum,line)=>sum+line.quantity,0)}</span>
+          <span className="cart-label">Мой заказ</span><span className="cart-count">{cart.reduce((sum,line)=>sum+line.quantity,0)}</span>
         </button>
       </div>
     </header>
 
     <section className="hero-section" id="top">
       <div className="hero-copy">
-        <div className="eyebrow"><span className="eyebrow-dot"/> ЕДИНЫЙ ГИД ПО 8 РЕСТОРАНАМ АКТОБЕ</div>
-        <h1>Ваш вкус.<br/><em>Наш маршрут.</em></h1>
-        <p className="hero-lead">Один помощник для всей коллекции MK Family. Найдём нужную кухню, подберём блюда под бюджет и подготовим заявку — без долгого поиска по разным меню.</p>
+        <div className="hero-kicker"><span className="kicker-line"/> ЕДА ОБЪЕДИНЯЕТ</div>
+        <h1>Вкус города.<br/><em>В одном месте.</em></h1>
+        <p className="hero-lead">Восемь ресторанов MK Family — одна коллекция вкусов. Найдите любимое блюдо, сравните меню и соберите свой стол.</p>
         <div className="hero-actions">
-          <a className="button button-primary" href="#menu">Открыть меню <span>↗</span></a>
+          <a className="button button-primary" href="#restaurants">Исследовать рестораны <span>↗</span></a>
           <button className="button button-outline" onClick={()=>setChatOpen(true)}><span className="sparkle">✳</span> Подобрать с AI</button>
         </div>
-        <div className="hero-footnote"><span>AKTOBE · KZ</span><span>763 ПОЗИЦИИ В КАТАЛОГЕ</span><span>RU / KZ</span></div>
+        <div className="hero-meta"><span>АКТОБЕ, КАЗАХСТАН</span><span>08 РЕСТОРАНОВ <i>·</i> 763 ПОЗИЦИИ</span></div>
       </div>
-      <div className="hero-art" aria-label="Абстрактная графика фирменной коллекции ресторанов">
-        <div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/>
-        <div className="hero-disc"><div className="disc-inner"><span>MK</span><small>FAMILY<br/>TABLE</small></div></div>
-        <div className="floating-tag tag-top"><span>01 — 08</span> ONE COLLECTION</div>
-        <div className="floating-tag tag-bottom"><span>763</span> MENU ITEMS</div>
-        <div className="hero-art-caption">GOOD FOOD<br/>SHARED MOMENTS</div>
-        <span className="hero-star star-a">✳</span><span className="hero-star star-b">✳</span>
+      <div className="hero-visual">
+        <div className="hero-photo"><div className="photo-grain"/><div className="hero-photo-label"><span>MK FAMILY</span><b>СОБИРАЕМ<br/>ЗА ОДНИМ<br/>СТОЛОМ.</b></div></div>
+        <div className="hero-sticker"><span>EST.</span><b>2026</b><i>✳</i></div>
+        <div className="hero-caption"><span>01 / 08</span><span>THE CITY TASTES BETTER TOGETHER</span></div>
       </div>
+      <a className="hero-scroll" href="#restaurants"><span>ЛИСТАЙТЕ НИЖЕ</span><i>↓</i></a>
     </section>
 
-    <section className="trust-strip">
-      <div><span className="trust-number">08</span><span><b>Ресторанов</b><small>одна точка входа</small></span></div>
-      <div><span className="trust-number">763</span><span><b>Позиций меню</b><small>из исходной базы</small></span></div>
-      <div><span className="trust-number">24/7</span><span><b>AI-помощник</b><small>демо-режим сервиса</small></span></div>
-      <div><span className="trust-number">RU/KZ</span><span><b>Два языка</b><small>понимает смешанные запросы</small></span></div>
+    <section className="collection-bar" aria-label="Преимущества коллекции">
+      <div><strong>08</strong><span>ресторанов<br/>в одной коллекции</span></div>
+      <div><strong>763</strong><span>позиций<br/>в каталоге</span></div>
+      <div><strong>01</strong><span>AI-консьерж<br/>для выбора</span></div>
+      <div className="collection-note">МЕНЮ И ЦЕНЫ — ИЗ ФАКТИЧЕСКОЙ БАЗЫ <span>↗</span></div>
     </section>
 
     <section className="section restaurants-section" id="restaurants">
-      <div className="section-heading">
-        <div><div className="eyebrow">THE COLLECTION</div><h2>Восемь характеров.<br/><em>Одна семья.</em></h2></div>
-        <p>От паназиатского вокa до казахской национальной кухни — выбирайте направление, а помощник подскажет, где искать.</p>
+      <div className="editorial-heading">
+        <div><div className="section-kicker">01 — НАША КОЛЛЕКЦИЯ</div><h2>У каждого места<br/>свой <em>характер.</em></h2></div>
+        <div className="editorial-aside"><span className="aside-mark">✳</span><p>Разные кухни, атмосферы и поводы встретиться. Выберите ресторан — и откройте его меню.</p><a href="#menu">СРАЗУ К МЕНЮ <span>↘</span></a></div>
       </div>
       <div className="restaurant-grid">
-        {restaurants.map((restaurant,index)=><article className="restaurant-card" key={restaurant.name+"-"+index}>
-          <div className={"restaurant-art art-"+index}><span>{String(index+1).padStart(2,"0")}</span><b>{restaurant.name.split(/\s|&/)[0].slice(0,2).toUpperCase()}</b></div>
-          <div className="restaurant-card-body">
-            <div className="restaurant-card-top"><span className="restaurant-kind">{restaurant.cuisine}</span><span className="restaurant-count">{restaurant.positions} поз.</span></div>
-            <h3>{restaurant.name}</h3>
-            <p>{restaurant.branches.map((branch)=>branch.address).join(" · ")}</p>
-            <div className="restaurant-meta"><span>◷ {restaurant.branches.map((branch)=>branch.opens+"–"+branch.closes).join(" / ")}</span><button onClick={()=>{setFilter(setRestaurantFilter,restaurant.name);document.getElementById("menu")?.scrollIntoView({behavior:"smooth"});}}>Меню <span>↗</span></button></div>
-          </div>
+        {restaurants.map((restaurant,index)=><article className={"restaurant-card restaurant-tone-"+(index%6)} key={restaurant.name+"-"+index}>
+          <button className="restaurant-card-hit" onClick={()=>{setFilter(setRestaurantFilter,restaurant.name);document.getElementById("menu")?.scrollIntoView({behavior:"smooth"});}} aria-label={"Открыть меню "+restaurant.name}>
+            <div className="restaurant-art"><span className="restaurant-index">№ {String(index+1).padStart(2,"0")}</span><span className="restaurant-art-mark">{restaurant.name.slice(0,1)}</span><span className="restaurant-arrow">↗</span></div>
+            <div className="restaurant-card-body">
+              <div className="restaurant-card-top"><span className="restaurant-kind">{restaurant.cuisine}</span><span className="restaurant-count">{restaurant.positions} ПОЗИЦИЙ</span></div>
+              <h3>{restaurant.name}</h3>
+              <p>{restaurant.branches.map((branch)=>branch.address).join(" · ")}</p>
+              <div className="restaurant-meta"><span>◷ {restaurant.branches.map((branch)=>branch.opens+"–"+branch.closes).join(" / ")}</span><b>СМОТРЕТЬ МЕНЮ ↗</b></div>
+            </div>
+          </button>
         </article>)}
       </div>
     </section>
 
     <section className="section menu-section" id="menu">
-      <div className="section-heading menu-heading">
-        <div><div className="eyebrow">THE MENU</div><h2>Найдите своё<br/><em>любимое.</em></h2></div>
-        <p>Полный каталог из исходной базы. Поиск учитывает названия, категории и заполненные описания — цены не генерируются AI.</p>
+      <div className="editorial-heading menu-editorial-heading">
+        <div><div className="section-kicker">02 — ВКУСНОЕ РЯДОМ</div><h2>Ваш следующий<br/><em>любимый вкус.</em></h2></div>
+        <div className="editorial-aside"><span className="aside-mark">02</span><p>Изучайте полный каталог. Мы показываем реальные позиции и цены из базы — без выдуманных блюд и оценок.</p><span className="catalog-proof">АКТУАЛЬНЫЙ КАТАЛОГ · 763+ ПОЗИЦИЙ</span></div>
       </div>
-      <div className="catalog-tools">
-        <label className="search-field"><span>⌕</span><input value={query} onChange={(event)=>setFilter(setQuery,event.target.value)} placeholder="Блюдо, ингредиент или кухня…"/></label>
-        <select value={restaurantFilter} onChange={(event)=>setFilter(setRestaurantFilter,event.target.value)}><option value="">Все рестораны</option>{restaurants.map((r)=><option key={r.name} value={r.name}>{r.name}</option>)}</select>
-        <select value={categoryFilter} onChange={(event)=>setFilter(setCategoryFilter,event.target.value)}><option value="">Все категории</option>{categories.map((c)=><option key={c} value={c}>{c}</option>)}</select>
-        <select value={spicyFilter} onChange={(event)=>setFilter(setSpicyFilter,event.target.value)}><option value="any">Любая острота</option><option value="not_spicy">Неострое по каталогу</option><option value="spicy">Острое по каталогу</option></select>
-        <select value={sort} onChange={(event)=>setFilter(setSort,event.target.value)}><option value="relevance">По релевантности</option><option value="price_asc">Сначала дешевле</option><option value="price_desc">Сначала дороже</option><option value="name">По названию</option></select>
+      <div className="catalog-shell">
+        <div className="catalog-topline"><span>НАЙТИ СВОЁ</span><span>{catalogLoading?"ОБНОВЛЯЕМ…":total.toLocaleString("ru-RU")+" НАЙДЕНО"}</span></div>
+        <div className="catalog-tools">
+          <label className="search-field"><span>⌕</span><input value={query} onChange={(event)=>setFilter(setQuery,event.target.value)} placeholder="Блюдо, ингредиент или кухня…"/></label>
+          <select value={restaurantFilter} onChange={(event)=>setFilter(setRestaurantFilter,event.target.value)}><option value="">Все рестораны</option>{restaurants.map((r)=><option key={r.name} value={r.name}>{r.name}</option>)}</select>
+          <select value={categoryFilter} onChange={(event)=>setFilter(setCategoryFilter,event.target.value)}><option value="">Все категории</option>{categories.map((c)=><option key={c} value={c}>{c}</option>)}</select>
+          <select value={spicyFilter} onChange={(event)=>setFilter(setSpicyFilter,event.target.value)}><option value="any">Любая острота</option><option value="not_spicy">Неострое по каталогу</option><option value="spicy">Острое по каталогу</option></select>
+          <select value={sort} onChange={(event)=>setFilter(setSort,event.target.value)}><option value="relevance">По релевантности</option><option value="price_asc">Сначала дешевле</option><option value="price_desc">Сначала дороже</option><option value="name">По названию</option></select>
+        </div>
+        <div className="price-tools"><span>ЦЕНА, ₸</span><input type="number" min="0" placeholder="ОТ" value={minPrice} onChange={(event)=>setFilter(setMinPrice,event.target.value)}/><span>—</span><input type="number" min="0" placeholder="ДО" value={maxPrice} onChange={(event)=>setFilter(setMaxPrice,event.target.value)}/><button onClick={()=>{setQuery("");setRestaurantFilter("");setCategoryFilter("");setSpicyFilter("any");setSort("relevance");setMinPrice("");setMaxPrice("");setPage(1);}}>СБРОСИТЬ ×</button></div>
+        <div className="catalog-resultline"><span>{catalogLoading?"Обновляем каталог…":total.toLocaleString("ru-RU")+" блюд в подборке"}</span><span>Показаны проверенные данные из меню MK Family</span></div>
+        <div className="menu-grid">
+          {catalogLoading&&items.length===0?Array.from({length:8},(_,i)=><div className="menu-skeleton" key={i}/>):items.map((item,index)=><article className={"menu-card menu-tone-"+(index%4)} key={item.id}>
+            <div className="menu-visual"><span className="menu-visual-index">{String(index+1).padStart(2,"0")}</span><div className="plate-art"><i/><b/></div><span className="menu-visual-category">{item.category}</span></div>
+            <div className="menu-card-copy"><small>{item.restaurant}</small><h3>{item.name}</h3><p>{item.description||item.composition||"Описание и полный состав в источнике не указаны."}</p></div>
+            <div className="menu-card-bottom"><div><strong>{money(item.price_kzt)}</strong>{item.portion&&<small>{item.portion}</small>}</div><button onClick={()=>addToCart(item)} aria-label={"Добавить "+item.name}>+</button></div>
+            <div className="menu-disclaimer">{item.spiciness==="острое"?"Острое по отметке каталога":item.spiciness==="неострое"?"Неострое по отметке каталога":"Острота не указана"} · требуется подтверждение кухни</div>
+          </article>)}
+        </div>
+        {!catalogLoading&&items.length===0&&<div className="empty-state"><span>⌕</span><h3>Ничего не найдено</h3><p>Попробуйте изменить запрос или убрать часть фильтров.</p></div>}
+        {canPaginate&&<div className="pagination"><button disabled={page===1} onClick={()=>setPage((value)=>Math.max(1,value-1))}>← Назад</button><span>Страница {page} из {Math.ceil(total/24)}</span><button disabled={page>=Math.ceil(total/24)} onClick={()=>setPage((value)=>value+1)}>Далее →</button></div>}
       </div>
-      <div className="price-tools">
-        <span>Цена, ₸</span><input type="number" min="0" placeholder="От" value={minPrice} onChange={(event)=>setFilter(setMinPrice,event.target.value)}/><span>—</span><input type="number" min="0" placeholder="До" value={maxPrice} onChange={(event)=>setFilter(setMaxPrice,event.target.value)}/>
-        <button onClick={()=>{setQuery("");setRestaurantFilter("");setCategoryFilter("");setSpicyFilter("any");setSort("relevance");setMinPrice("");setMaxPrice("");setPage(1);}}>Сбросить фильтры</button>
-      </div>
-      <div className="catalog-resultline"><span>{catalogLoading?"Обновляем каталог…":total.toLocaleString("ru-RU")+" позиций найдено"}</span><span>Источник меню: aktobefood.kz · обновлено 27.12.2026</span></div>
-      <div className="menu-grid">
-        {catalogLoading&&items.length===0?Array.from({length:8},(_,i)=><div className="menu-skeleton" key={i}/>):items.map((item)=><article className="menu-card" key={item.id}>
-          <div className="menu-card-top"><span className="menu-category">{item.category}</span><span className="menu-id">{item.id}</span></div>
-          <div className="menu-symbol"><span>{item.restaurant.slice(0,1)}</span><i>✳</i></div>
-          <div className="menu-card-copy"><small>{item.restaurant}</small><h3>{item.name}</h3><p>{item.description||item.composition||"Описание и полный состав в источнике не указаны."}</p></div>
-          <div className="menu-card-bottom"><div><strong>{money(item.price_kzt)}</strong>{item.portion&&<small>{item.portion}</small>}</div><button onClick={()=>addToCart(item)} aria-label={"Добавить "+item.name}>+</button></div>
-          <div className="menu-disclaimer">{item.spiciness==="острое"?"Острое по отметке каталога":item.spiciness==="неострое"?"Неострое по отметке каталога":"Острота не указана"} · требуется подтверждение кухни</div>
-        </article>)}
-      </div>
-      {!catalogLoading&&items.length===0&&<div className="empty-state"><span>⌕</span><h3>Ничего не найдено</h3><p>Попробуйте изменить запрос или убрать часть фильтров.</p></div>}
-      {canPaginate&&<div className="pagination"><button disabled={page===1} onClick={()=>setPage((value)=>Math.max(1,value-1))}>← Назад</button><span>Страница {page} из {Math.ceil(total/24)}</span><button disabled={page>=Math.ceil(total/24)} onClick={()=>setPage((value)=>value+1)}>Далее →</button></div>}
     </section>
 
     <section className="assistant-banner" id="how">
-      <div className="assistant-banner-symbol"><span>MK</span><i>✳</i></div>
-      <div><div className="eyebrow">YOUR TABLE, YOUR WAY</div><h2>Не знаете, что выбрать?<br/><em>Спросите помощника.</em></h2><p>Расскажите, чего хочется, на сколько человек и какой бюджет. Он проверит каталог и предложит реальные позиции с ценами.</p></div>
-      <button className="button button-light" onClick={()=>setChatOpen(true)}>Начать диалог <span>↗</span></button>
+      <div className="assistant-orbit"><span>MK</span><i>✳</i></div>
+      <div className="assistant-copy"><div className="section-kicker">03 — ВАШ ЛИЧНЫЙ КОНСЬЕРЖ</div><h2>Скажите, чего<br/>вам <em>хочется.</em></h2><p>Расскажите о настроении, количестве гостей и бюджете. AI-помощник найдёт подходящие блюда в реальном каталоге восьми ресторанов.</p><button className="button button-light" onClick={()=>setChatOpen(true)}>Начать разговор <span>↗</span></button></div>
+      <div className="assistant-side-note"><span>✳</span><b>НЕ ЗНАЕТЕ,<br/>ЧТО ВЫБРАТЬ?</b><small>ХОРОШИЙ ВЫБОР НАЧИНАЕТСЯ С РАЗГОВОРА.</small></div>
     </section>
 
     <nav className="mobile-dock" aria-label="Быстрая навигация">
