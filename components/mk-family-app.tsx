@@ -349,5 +349,13 @@ export default function MkFamilyApp(){
     {orderResult&&<div className="overlay" onMouseDown={(event)=>{if(event.target===event.currentTarget)setOrderResult(null);}}>
       <section className="order-success"><div className="success-mark">✓</div><div className="eyebrow">REQUEST CREATED</div><h2>Заявка <em>подготовлена.</em></h2><p className="order-number">{orderResult.id}</p><span className="status-pill">{orderResult.status}</span><div className="order-result-details"><div><span>Блюда</span><b>{money(orderResult.itemsSubtotalKzt)}</b></div><div><span>Доставка от</span><b>{orderResult.deliveryFromKzt?money(orderResult.deliveryFromKzt):"0 ₸"}</b></div><div><span>Предварительно от</span><b>{money(orderResult.preliminaryTotalFromKzt)}</b></div></div><p>{orderResult.note}</p><button className="button button-primary full-button" onClick={()=>setOrderResult(null)}>Понятно</button></section>
     </div>}
+
+    <nav className="bottom-app-nav" aria-label="Основная навигация приложения">
+      <a href="#top"><span>⌂</span><small>Главная</small></a>
+      <a href="#restaurants"><span>◈</span><small>Рестораны</small></a>
+      <a href="#menu"><span>▦</span><small>Меню</small></a>
+      <button onClick={()=>setChatOpen(true)}><span>✳</span><small>AI-гид</small></button>
+      <button onClick={()=>setCartOpen(true)}><span className="bottom-cart-icon">＋{cart.reduce((sum,line)=>sum+line.quantity,0)>0&&<i>{cart.reduce((sum,line)=>sum+line.quantity,0)}</i>}</span><small>Корзина</small></button>
+    </nav>
   </main>;
 }
