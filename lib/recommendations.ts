@@ -18,7 +18,8 @@ export function restaurantForCuisine(cuisine:string|null):string|null {
   return cuisineRestaurants.find((entry)=>entry.keys.some((key)=>target.includes(normalizeText(key))))?.restaurant??null;
 }
 export function findCandidates(input:{query?:string|null;restaurant?:string|null;cuisine?:string|null;spicyPreference?:SpicyPreference}):MenuItem[] {
-  // Exact dish searches span the full MK Family catalog. Cuisine routing is\n  // only a default for broad requests that do not name a specific dish.\n  const targetRestaurant=input.restaurant??(input.query?null:restaurantForCuisine(input.cuisine??null));
+  // Exact dish searches span the full MK Family catalog.
+  // Cuisine routing is only a default for broad requests without a specific dish.
   const spicy=input.spicyPreference==="any"?undefined:input.spicyPreference;
   return searchMenu({query:input.query??"",restaurant:targetRestaurant??undefined,spicy});
 }
