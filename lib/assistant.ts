@@ -34,7 +34,11 @@ const nullableInteger = (value: unknown, min: number, max: number): number | nul
  * model-selected IDs against the source catalogue and maintains the session.
  * No local intent parser, canned knowledge answers, or rules-based AI fallback.
  */
-export async function processMessage(message: string, currentSession: unknown): Promise<ChatResult> {
+export async function processMessage(
+  message: string,
+  currentSession: unknown,
+  conversationHistory: Array<{ role: "user" | "assistant"; text: string }> = []
+): Promise<ChatResult> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("Не настроен GEMINI_API_KEY. Добавьте ключ Gemini в переменные окружения сервера.");
 
@@ -74,6 +78,10 @@ export async function processMessage(message: string, currentSession: unknown): 
       parts: [{
         text: JSON.stringify({
           user_message: text,
+          recent_dialogue: conversationHistory.slice(-12).map((entry) => ({
+            role: entry.role,
+            text: entry.text.slice(0, 2000)
+          })),
           previous_session: {
             language: session.language,
             cuisine: session.cuisine,
