@@ -263,9 +263,7 @@ export default function MkFamilyApp() {
 
   function acceptUpsell() {
     if (!upsell) return;
-    addToCart(upsell);
-    setSession((current) => current ? { ...current, pendingUpsellId: null } : current);
-    setUpsell(null);
+    void sendChat("Да, добавь");
   }
 
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
@@ -514,8 +512,8 @@ export default function MkFamilyApp() {
             <div className="mk-chat-guard">Ответы строятся по базе из 763 позиций. Полный состав блюд и аллергены в источнике не всегда указаны.</div>
             {activeOrderStage && (
               <div className="mk-order-progress" aria-label="Этап оформления">
-                {["select_items", "fulfillment", "area", "address", "time", "payment", "confirmation"].map((stage, index) => {
-                  const labels = ["Блюда", "Получение", "Зона", "Адрес", "Время", "Оплата", "Финал"];
+                {["select_items", "fulfillment", "branch", "area", "address", "time", "payment", "confirmation"].map((stage, index) => {
+                  const labels = ["Блюда", "Получение", "Филиал", "Зона", "Адрес", "Время", "Оплата", "Финал"];
                   const active = stage === activeOrderStage;
                   const passed = ["fulfillment", "branch", "area", "address", "time", "time_confirmation", "payment", "confirmation"].indexOf(activeOrderStage) >= index + 1;
                   return <span key={stage} className={active ? "active" : passed ? "passed" : ""}>{labels[index]}</span>;
