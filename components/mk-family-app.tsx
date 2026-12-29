@@ -141,12 +141,17 @@ export default function MkFamilyApp(){
     try{
       const response=await fetch("/api/chat",{
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({message,session,sessionId:session?.id})
+        body:JSON.stringify({
+          message,
+          session,
+          sessionId:session?.id,
+          history:[...chatMessages.slice(-11),{role:"user" as const,text:message}]
+        })
       });
       const data=await response.json() as {reply:string;session?:ChatSession;recommendations?:MenuItem[];upsell?:MenuItem|null;aiProvider?:"gemini"|"rules";error?:string};
       if(!response.ok)throw new Error(data.error||"Не удалось получить ответ.");
       if(data.session)setSession(data.session);
-      setChatProvider(data.aiProvider??"rules");
+      setChatProvider(data.aiProvider??"gemini");
       setChatRecommendations(data.recommendations??[]);
       setUpsell(data.upsell??null);
       setChatMessages((current)=>[...current,{role:"assistant",text:data.reply}]);
