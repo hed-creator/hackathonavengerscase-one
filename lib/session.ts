@@ -3,7 +3,7 @@ import type { ChatSession } from "./types";
 export function createEmptySession(id?:string):ChatSession {
   return {
     id:id??randomUUID(),language:"ru",cuisine:null,restaurant:null,query:null,peopleCount:null,budgetKzt:null,
-    spicyPreference:"any",cart:[],upsellDeclined:false,lastRecommendationIds:[],updatedAt:new Date().toISOString()
+    spicyPreference:"any",cart:[],upsellDeclined:false,lastRecommendationIds:[],updatedAt:new Date().toISOString(),awaitingClarification:false
   };
 }
 export function sanitizeSession(value:unknown):ChatSession {
@@ -22,6 +22,7 @@ export function sanitizeSession(value:unknown):ChatSession {
     cart:Array.isArray(input.cart)?input.cart.slice(0,100).filter((entry)=>entry&&typeof entry.id==="string"&&Number.isInteger(entry.quantity)&&entry.quantity>0&&entry.quantity<=99):[],
     upsellDeclined:input.upsellDeclined===true,
     lastRecommendationIds:Array.isArray(input.lastRecommendationIds)?input.lastRecommendationIds.filter((id):id is string=>typeof id==="string").slice(0,10):[],
-    updatedAt:new Date().toISOString()
+    updatedAt:typeof input.updatedAt==="string"&&Number.isFinite(Date.parse(input.updatedAt))?input.updatedAt:fallback.updatedAt,
+    awaitingClarification:input.awaitingClarification===true
   };
 }

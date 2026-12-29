@@ -52,7 +52,8 @@ No claim is made that the source catalog proves halal certification, vegan suita
 
 ## 5. Dialogue quality and languages (10 points)
 
-- Short clarification is asked when a budget is provided without the number of guests.
+- Broad or underspecified selection requests trigger a clarification step for missing cuisine/dish, party size and budget; no recommendations are generated before those details are collected.
+- Answers to pending clarifications are merged into the same request; new requests reset old parameters, while a short preference follow-up retains only a fresh (30-minute) context.
 - Follow-up preferences such as “без острого” retain the active restaurant/cuisine context.
 - New dish/cuisine topics clear stale restaurant filters and reset a declined upsell.
 - Russian, Kazakh and mixed/transliterated inputs have deterministic regression coverage.
