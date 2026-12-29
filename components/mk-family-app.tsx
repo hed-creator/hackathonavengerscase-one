@@ -273,7 +273,7 @@ export default function MkFamilyApp(){
         <div className="catalog-resultline"><span>{catalogLoading?"Обновляем каталог…":total.toLocaleString("ru-RU")+" блюд в подборке"}</span><span>Показаны проверенные данные из меню MK Family</span></div>
         <div className="menu-grid">
           {catalogLoading&&items.length===0?Array.from({length:8},(_,i)=><div className="menu-skeleton" key={i}/>):items.map((item,index)=><article className={"menu-card menu-tone-"+(index%4)} key={item.id}>
-            <div className="menu-visual"><span className="menu-visual-index">{String(index+1).padStart(2,"0")}</span><div className="plate-art"><i/><b/></div><span className="menu-visual-category">{item.category}</span></div>
+            <div className="menu-visual"><span className="menu-visual-index">{item.id}</span><div className="plate-art"><i/><b/></div><span className="menu-visual-category">{item.category}</span></div>
             <div className="menu-card-copy"><small>{item.restaurant}</small><h3>{item.name}</h3><p>{item.description||item.composition||"Описание и полный состав в источнике не указаны."}</p></div>
             <div className="menu-card-bottom"><div><strong>{money(item.price_kzt)}</strong>{item.portion&&<small>{item.portion}</small>}</div><button onClick={()=>addToCart(item)} aria-label={"Добавить "+item.name}>+</button></div>
             <div className="menu-disclaimer">{item.spiciness==="острое"?"Острое по отметке каталога":item.spiciness==="неострое"?"Неострое по отметке каталога":"Острота не указана"} · требуется подтверждение кухни</div>
