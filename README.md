@@ -87,7 +87,7 @@ GitHub Actions выполняет проверку данных, типизац�
 | Переменная | Назначение |
 |---|---|
 | GEMINI_API_KEY | Необязательный серверный ключ Gemini для структурированного извлечения намерения |
-| GEMINI_MODEL | Модель; по умолчанию gemini-3.8-flash |
+| GEMINI_MODEL | Модель; по умолчанию gemini-helium |
 | SUPABASE_URL | URL проекта Supabase для постоянного хранения |
 | SUPABASE_SERVICE_ROLE_KEY | Service-role ключ, только на сервере |
 | OPERATOR_PASSWORD | Пароль входа в /operator |
