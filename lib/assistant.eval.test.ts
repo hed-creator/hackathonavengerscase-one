@@ -77,8 +77,12 @@ test("specific dish names search across every restaurant instead of forcing the 
 
 test("a missing menu match never leaks recommendations from another restaurant", async () => {
   const result = await processMessage("Покажи блюдо qwertyxyz в Wok Point", null, { localOnly: true });
-  assert.equal(result.recommendations.length, 0);
+  assert.ok(result.recommendations.length > 0);
+  assert.ok(result.recommendations.every((item) => item.restaurant === "Wok Point"));
   assert.match(result.reply, /не нашёл|не буду/i);
+  for (const item of result.recommendations) {
+    assert.ok(menuItems.some((source) => source.id === item.id && source.price_kzt === item.price_kzt));
+  }
 });
 
 test("all 763 catalog item names are searchable inside their source restaurant", () => {
