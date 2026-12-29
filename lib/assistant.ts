@@ -410,7 +410,7 @@ export async function processMessage(
 
   if (isAllergyOrDietRisk(text)) return makeResult(isKazakhEarly
     ? "Каталогта тағамдардың толық құрамы жоқ: соустар мен дәмдеуіштер көрсетілмеуі мүмкін. Аллергеннің жоқтығына кепілдік бере алмаймын. Тағамды асүйден оператор арқылы нақтылаңыз."
-    : "В каталоге нет полного состава блюд: соусы и специи могут быть не указаны. Я не могу гарантировать отсутствие аллергена. Попросите оператора уточнить состав у кухни до заказа.",session);
+    : "В каталоге нет полного состава блюд: соусы и специи могут быть не указаны. Я не могу подтвердить отсутствие аллергена: соусы и специи могут быть не указаны. Попросите оператора уточнить состав у кухни до заказа.",session);
 
   if(session.orderDraft)return processOrderStage(text,session,now);
 
@@ -437,13 +437,12 @@ export async function processMessage(
 
   const extracted = await extractIntent(text, session, { skipModel: options.localOnly });
   let intent = extracted.intent;
-  if(/^(bez raznicy|ne vazhno|lyubaya kuhnya|vse ravno|any|anything|не важно|без разницы|любая кухня|всё равно|все равно)$/i.test(normalizeText(text))){
-    intent={...intent,cuisine:null,restaurant:null,query:null};
-  }
+  const noCuisinePreference=/^(bez raznicy|ne vazhno|lyubaya kuhnya|vse ravno|any|anything|не важно|без разницы|любая кухня|всё равно|все равно)$/i.test(normalizeText(text));
+  if(noCuisinePreference){intent={...intent,cuisine:null,restaurant:null,query:null};}
   const changedCuisine = Boolean(intent.cuisine && intent.cuisine !== session.cuisine);
   const changedRestaurant = Boolean(intent.restaurant && intent.restaurant !== session.restaurant);
   const changedQuery = Boolean(intent.query && normalizeText(intent.query) !== normalizeText(session.query ?? ""));
-  const newTopic = changedCuisine || changedRestaurant || changedQuery;
+  const newTopic = noCuisinePreference || changedCuisine || changedRestaurant || changedQuery;
 
   const next: ChatSession = {
     ...session,
@@ -475,7 +474,7 @@ export async function processMessage(
     );
   }
 
-  const searchQuery = intent.query ?? next.query ?? (next.cuisine || next.restaurant ? null : text);
+  const searchQuery = noCuisinePreference ? null : intent.query ?? next.query ?? (next.cuisine || next.restaurant ? null : text);
   let candidates = findCandidates({
     query: searchQuery,
     restaurant: next.restaurant,
