@@ -14,7 +14,7 @@ function localDateTimeValue(date:Date){
 }
 const starterMessages:Message[]=[{
   role:"assistant",
-  text:"Сәлем! Я помогу выбрать блюда среди восьми ресторанов MK Family. Напишите, что хочется, на сколько человек и какой бюджет. Я использую только позиции и цены из каталога."
+  text:"Сәлем! Я помогу с выбором и заказом во всех восьми ресторанах MK Family. Можете написать одним сообщением сразу всё: блюдо/кухню, число гостей, бюджет, ограничения, доставку или самовывоз, район, адрес и время. Я учту условия вместе и использую только каталог."
 }];
 
 export default function MkFamilyApp(){
@@ -317,16 +317,16 @@ export default function MkFamilyApp(){
     {chatOpen&&<div className="overlay" onMouseDown={(event)=>{if(event.target===event.currentTarget)setChatOpen(false);}}>
       <section className="chat-panel" aria-label="AI-помощник">
         <div className="panel-header"><div className="assistant-avatar">MK<span>✳</span></div><div><b>MK AI CONCIERGE</b><small><span className="online-dot"/> Помощник по меню · RU / KZ</small></div><button className="close-button" onClick={()=>setChatOpen(false)}>×</button></div>
-        <div className="chat-context-note">Один диалог для всех восьми ресторанов. Рекомендации сверяются с каталогом.</div>
+        <div className="chat-context-note">Можно указать все условия сразу — кухня, гости, бюджет, ограничения, зона доставки и время. Проверяем меню и цены по каталогу.</div>
         <div className="chat-thread">
           {chatMessages.map((message,index)=><div className={"chat-bubble "+message.role} key={index}><small>{message.role==="assistant"?"MK AI":"ВЫ"}</small><p>{message.text}</p></div>)}
           {chatBusy&&<div className="chat-bubble assistant"><small>MK AI</small><p className="typing">Подбираю по каталогу <i/><i/><i/></p></div>}
           {chatRecommendations.length>0&&<div className="chat-recommendations">{chatRecommendations.map((item)=><div key={item.id}><span>{item.restaurant} · {item.id}</span><b>{item.name}</b><strong>{money(item.price_kzt)}</strong><button onClick={()=>addToCart(item)}>Добавить в корзину +</button></div>)}</div>}
           {upsell&&<div className="upsell-card"><div><small>ИДЕЯ К ЗАКАЗУ</small><b>{upsell.name}</b><strong>{money(upsell.price_kzt)}</strong></div><button onClick={()=>{addToCart(upsell);setUpsell(null);}}>Добавить</button><button className="text-button" onClick={declineUpsell}>Не нужно</button></div>}
         </div>
-        <div className="chat-shortcuts"><button onClick={()=>setChatInput("Хочу что-нибудь азиатское, нас двое, до 7000 ₸")}>Азиатское до 7 000 ₸</button><button onClick={()=>setChatInput("Подбери что-нибудь неострое")}>Неострое</button><button onClick={()=>setChatInput("Сәлем! Екі адамға 7000 ₸ дейін бірдеңе ұсыныңыз")}>Қазақша · 2 адам</button></div>
+        <div className="chat-shortcuts"><button onClick={()=>setChatInput("Нас трое, хотим неострое из Sarqyt, до 8 000 ₸, доставка в Келешек к 20:00")}>Все условия сразу</button><button onClick={()=>setChatInput("Подбери что-нибудь неострое до 5 000 ₸")}>Неострое до бюджета</button><button onClick={()=>setChatInput("Сәлем! Екі адамға 7000 ₸ дейін бірдеңе ұсыныңыз")}>Қазақша · 2 адам</button></div>
         <form className="chat-compose" onSubmit={(event)=>{event.preventDefault();void sendChat();}}>
-          <input value={chatInput} onChange={(event)=>setChatInput(event.target.value)} placeholder="Что хочется сегодня?"/>
+          <input value={chatInput} onChange={(event)=>setChatInput(event.target.value)} placeholder="Напишите все условия одним сообщением: блюдо, бюджет, гости, ограничения, адрес и время…"/>
           <button type="submit" disabled={!chatInput.trim()||chatBusy}>↑</button>
         </form>
         <div className="chat-footer">AI: {chatProvider==="gemini"?"Gemini подключён":"ожидание ответа Gemini"} · цены проверяются по базе</div>
