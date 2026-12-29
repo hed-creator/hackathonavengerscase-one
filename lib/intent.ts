@@ -105,7 +105,7 @@ function extractQuery(text: string, cuisine: string | null, restaurant: string |
     "salam", "salem", "na", "nas", "my", "dlya", "chelovek", "cheloveka", "do", "byudzhet", "budget",
     "tenge", "tenges", "tng", "kzt", "ostrogo", "ostroe", "ostryi", "bez", "emes", "ashy", "adamga",
     "adam", "eki", "dvoe", "dvoih", "dve", "two", "people", "person", "gost", "pyatero", "troe",
-    "chetyre", "maghan", "magan", "birde", "birdene", "pozhaluista", "kerek", "kuhnya", "kuhnyu",
+    "chetyre", "bir", "eki", "ush", "tort", "bes", "alty", "jeti", "zheti", "segiz", "togyz", "maghan", "magan", "birde", "birdene", "tamak", "tamaq", "tamakt", "pozhaluista", "kerek", "kuhnya", "kuhnyu",
     "food", "cuisine", "edu", "eda", "menyu", "menu", "restoran", "restorana", "restorane", "restoranov",
     "zavedenie", "gde", "nahoditsya", "adres", "where", "address", "location", "kakie", "kakaya",
     "kakoi", "kakoy", "est", "chto", "mne", "mozhno", "kak", "rasskazhi", "please", "the", "for",
