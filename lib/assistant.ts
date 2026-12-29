@@ -437,7 +437,7 @@ export async function processMessage(
 
   const extracted = await extractIntent(text, session, { skipModel: options.localOnly });
   let intent = extracted.intent;
-  const noCuisinePreference=/^(bez raznicy|ne vazhno|lyubaya kuhnya|vse ravno|any|anything|не важно|без разницы|любая кухня|всё равно|все равно)$/i.test(normalizeText(text));
+  const noCuisinePreference=/^(bez raznits\w*|ne vazhno|lyubaya kuhnya|vse ravno|any|anything|ne vazhno|bez raznitsy|любая кухня|всё равно|все равно)$/i.test(normalizeText(text));
   if(noCuisinePreference){intent={...intent,cuisine:null,restaurant:null,query:null};}
   const changedCuisine = Boolean(intent.cuisine && intent.cuisine !== session.cuisine);
   const changedRestaurant = Boolean(intent.restaurant && intent.restaurant !== session.restaurant);
