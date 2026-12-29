@@ -1,6 +1,10 @@
 import { database, menuItems } from "./data";
 import { isRestaurantOpen } from "./hours";
 import { sanitizeSession } from "./session";
+import { localReply } from "./fallback";
+import { parseIntentLocally } from "./intent";
+import { searchMenu } from "./menu";
+import { restaurantForCuisine } from "./recommendations";
 import type { ChatSession, MenuItem } from "./types";
 
 export interface ChatResult {
@@ -8,7 +12,7 @@ export interface ChatResult {
   session: ChatSession;
   recommendations: MenuItem[];
   upsell: MenuItem | null;
-  aiProvider: "gemini";
+  aiProvider: "gemini" | "rules";
 }
 type GeminiReply = {
   reply?: unknown; recommendation_ids?: unknown; upsell_id?: unknown; language?: unknown;
@@ -20,26 +24,52 @@ const nullableString = (value: unknown, max: number): string | null =>
 const nullableInteger = (value: unknown, min: number, max: number): number | null =>
   Number.isInteger(value) && Number(value) >= min && Number(value) <= max ? Number(value) : null;
 
-/** Gemini is the only language/intent engine; the server validates catalogue IDs and totals. */
+/**
+ * Gemini understands the message; the server validates catalogue IDs and totals. If Gemini is
+ * unavailable (no key, quota, timeout, bad JSON) the guest still gets a deterministic answer built
+ * only from the database instead of an error.
+ */
 export async function processMessage(
   message: string, currentSession: unknown,
   conversationHistory: Array<{ role: "user" | "assistant"; text: string }> = []
 ): Promise<ChatResult> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error("Не настроен GEMINI_API_KEY. Добавьте ключ Gemini в переменные окружения сервера.");
   const session = sanitizeSession(currentSession);
   const text = message.trim();
   if (!text) throw new Error("Напишите сообщение.");
   if (text.length > 4000) throw new Error("Сообщение слишком длинное. Максимум 4000 символов.");
+  try {
+    return await processWithGemini(text, session, conversationHistory);
+  } catch (error) {
+    console.error("Gemini unavailable, answering from catalogue:", error instanceof Error ? error.message : error);
+    const local = localReply(text, session);
+    return {
+      reply: local.reply, recommendations: local.recommendations, upsell: local.upsell, aiProvider: "rules",
+      session: { ...session, ...local.session, lastRecommendationIds: local.recommendations.map((item) => item.id),
+        updatedAt: new Date().toISOString() }
+    };
+  }
+}
+
+async function processWithGemini(
+  text: string, session: ChatSession,
+  conversationHistory: Array<{ role: "user" | "assistant"; text: string }>
+): Promise<ChatResult> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("GEMINI_API_KEY is not configured");
 
   const now = new Date();
   const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-  const catalog = menuItems.map((item) => ({
-    id:item.id, restaurant:item.restaurant, category:item.category, name:item.name,
-    price_kzt:item.price_kzt, old_price_kzt:item.old_price_kzt, portion:item.portion,
-    spiciness:item.spiciness, spiciness_note:item.spiciness_note,
-    description:item.description, composition:item.composition
-  }));
+  // Compact catalogue: every item as one line (id|restaurant|category|name|price|spicy), plus
+  // descriptions only for items relevant to this message. The full JSON (~290k chars) made every
+  // request slow enough to fail; this keeps all real IDs and prices visible at a fraction of the size.
+  const catalog = menuItems.map((item) =>
+    [item.id,item.restaurant,item.category,item.name,item.price_kzt,item.spiciness==="острое"?"острое":"-"].join("|")
+  ).join("\n");
+  const intent = parseIntentLocally(text);
+  const relevant = searchMenu({query:[intent.query,session.query].filter(Boolean).join(" "),
+    restaurant:intent.restaurant??restaurantForCuisine(intent.cuisine)??undefined}).slice(0,40);
+  const details = relevant.map((item) => ({id:item.id,portion:item.portion,spiciness_note:item.spiciness_note,
+    description:(item.description||item.composition||"").slice(0,160)}));
   const restaurantData = database.restaurants.map((restaurant) => ({
     name:restaurant.name, cuisine:restaurant.cuisine,
     branches:restaurant.branches.map((branch) => ({
@@ -74,14 +104,14 @@ export async function processMessage(
         query:session.query,people_count:session.peopleCount,budget_kzt:session.budgetKzt,
         spicy_preference:session.spicyPreference,upsell_declined:session.upsellDeclined,cart:session.cart},
       current_time:now.toISOString(),timezone:"Asia/Aqtobe (UTC+5)",
-      verified_business_data:{restaurants:restaurantData,delivery:database.delivery,menu_catalogue:catalog}
+      verified_business_data:{restaurants:restaurantData,delivery:database.delivery,menu_format:"id|restaurant|category|name|price_kzt|spicy",menu_catalogue:catalog,details_for_relevant_items:details}
     })}]}],
-    generationConfig:{temperature:0.15,maxOutputTokens:1600,responseMimeType:"application/json"}
+    generationConfig:{temperature:0.15,maxOutputTokens:8192,responseMimeType:"application/json"}
   };
   const result = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",
     {method:"POST",headers:{"x-goog-api-key":apiKey,"Content-Type":"application/json"},
-      body:JSON.stringify(payload),signal:AbortSignal.timeout(25_000)}
+      body:JSON.stringify(payload),signal:AbortSignal.timeout(15_000)}
   );
   if(!result.ok){const details=await result.text().catch(()=>"");throw new Error("Gemini API вернул ошибку ("+result.status+"). "+details.slice(0,300));}
   const data=await result.json() as {candidates?:Array<{content?:{parts?:Array<{text?:string}>}} >};
