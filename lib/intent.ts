@@ -80,7 +80,7 @@ export function detectRestaurant(text: string): string | null {
 export function detectCuisine(text: string): string | null {
   const normalized = normalizeText(text);
   if (/(aziat|panaziat|asian|japan|japanese|sushi|sashimi|ramen|rolly|kimchi|korean|chinese|wok)/.test(normalized)) return "asian";
-  if (/(kazakh|qazaq|kazaks|nacional|beshbarmak|beshbar|baursak|baurs|kumys|qymyz|kazy|kazi|nauryz|shelpek)/.test(normalized)) return "kazakh";
+  if (/(kazakh|kazah|qazaq|kazaks|nacional|beshbarmak|beshbar|baursak|baurs|kumys|qymyz|kazy|kazi|nauryz|shelpek)/.test(normalized)) return "kazakh";
   if (/(uzbek|uzbeks|plov|pilaf|lagman|manty|manti|samsa)/.test(normalized)) return "uzbek";
   if (/(turetsk|turkish|doner|durum|pide|kebab|shaurma)/.test(normalized)) return "turkish";
   if (/(halal|khalal|halalfast|halyal)/.test(normalized)) return "halal";
@@ -112,7 +112,7 @@ function extractQuery(text: string, cuisine: string | null, restaurant: string |
     "variant", "varianty", "drugoi", "drugie", "eshe", "eshche", "alternativy", "na", "chela", "blyudo", "blyuda", "dish", "dishes", "item", "items"
   ]);
   query = query.split(" ").filter((token) => !stopWords.has(token)).join(" ");
-  query = query.replace(/\b(aziat\w*|panaziat\w*|asian|japan\w*|kazakh\w*|qazaq\w*|nacional\w*|uzbek\w*|turetsk\w*|turkish|halal|bakery|pekar\w*|vypech\w*|coffee|kofe\w*|family|seme\w*|vostochn\w*|oriental|eastern|kuhn\w*)\b/g, " ");
+  query = query.replace(/\b(aziat\w*|panaziat\w*|asian|japan\w*|kazakh\w*|kazah\w*|qazaq\w*|nacional\w*|uzbek\w*|turetsk\w*|turkish|halal|bakery|pekar\w*|vypech\w*|coffee|kofe\w*|family|seme\w*|vostochn\w*|oriental|eastern|kuhn\w*)\b/g, " ");
   if (cuisine) for (const token of cuisine.split(" ")) query = query.replace(new RegExp("\\b" + token + "\\b", "g"), " ");
   if (restaurant) {
     for (const token of normalizeText(restaurant).split(" ")) {

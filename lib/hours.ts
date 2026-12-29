@@ -33,8 +33,8 @@ export function getEarliestAvailableTime(
   fulfillment: Fulfillment = "delivery"
 ): Date | null {
   if (!branch) return null;
-  const firstAllowed = from.getTime() + deliveryRules.min_minutes * 60_000;
   const step = 5 * 60_000;
+  const firstAllowed = Math.ceil((from.getTime() + deliveryRules.min_minutes * 60_000) / step) * step;
   for (let timestamp = firstAllowed; timestamp <= firstAllowed + 72 * 60 * 60_000; timestamp += step) {
     const candidate = new Date(timestamp);
     if (isRestaurantOpen(restaurant, branch, candidate, fulfillment)) return candidate;
