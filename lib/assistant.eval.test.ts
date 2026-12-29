@@ -48,8 +48,12 @@ test("new dish request clears old cuisine and restaurant filters", async () => {
     { localOnly: true }
   );
   assert.ok(second.recommendations.length > 0);
-  assert.ok(second.recommendations.every((item) => item.restaurant === "Sarqyt"));
+  assert.ok(second.recommendations.every((item) => item.restaurant !== "Wok Point"));
   assert.ok(second.recommendations.every((item) => /бешбармак/i.test(item.name)));
+  const exactMatches = menuItems.filter((item) => /бешбармак/i.test(item.name));
+  assert.ok(exactMatches.some((item) => item.restaurant === "AFSONA"));
+  assert.ok(exactMatches.some((item) => item.restaurant === "Afsona Family"));
+  assert.ok(exactMatches.some((item) => item.restaurant === "Sarqyt"));
 });
 
 test("short follow-up keeps the current restaurant and applies spice filter", async () => {
@@ -58,6 +62,17 @@ test("short follow-up keeps the current restaurant and applies spice filter", as
   assert.ok(second.recommendations.length > 0);
   assert.ok(second.recommendations.every((item) => item.restaurant === "Wok Point"));
   assert.ok(second.recommendations.every((item) => item.spiciness === "неострое"));
+});
+
+test("specific dish names search across every restaurant instead of forcing the cuisine default", async () => {
+  const result = await processMessage("Хочу бешбармак", null, { localOnly: true });
+  const matches = menuItems.filter((item) => /бешбармак/i.test(item.name));
+  assert.ok(result.recommendations.length > 0);
+  assert.ok(result.recommendations.every((item) => /бешбармак/i.test(item.name)));
+  assert.ok(result.recommendations.every((item) => matches.some((source) => source.id === item.id)));
+  assert.ok(matches.some((item) => item.restaurant === "AFSONA"));
+  assert.ok(matches.some((item) => item.restaurant === "Afsona Family"));
+  assert.ok(matches.some((item) => item.restaurant === "Sarqyt"));
 });
 
 test("a missing menu match never leaks recommendations from another restaurant", async () => {
