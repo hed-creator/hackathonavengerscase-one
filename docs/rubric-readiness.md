@@ -64,10 +64,11 @@ npm install
 npm run validate:data
 npm run typecheck
 npm test
+npm run lint
 npm run build
 ```
 
-CI runs the same data validation, typecheck, tests and production build on pushes and pull requests.
+CI runs data validation, typecheck, tests, ESLint and production build on pushes and pull requests.
 
 ## External checks still required before claiming a fully live service
 
