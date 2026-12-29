@@ -39,7 +39,7 @@ export function findEarliestCommonOrderTime(
   return null;
 }
 
-function validateDeliveryArea(area:DeliveryArea,address:string):void {
+export function validateDeliveryArea(area:DeliveryArea,address:string):void {
   const normalizedAddress=normalizeText(address);
   const namedSuburbs=deliveryRules.suburb
     .filter((name)=>normalizeText(name)!=="prigorod")
